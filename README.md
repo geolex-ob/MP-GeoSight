@@ -5,7 +5,8 @@
                                                                                                                               
 Проверялась в паре только с GeoScape 1.6.17.
                                                                                                       
- <img width="1752" height="1017" alt="log" src="https://github.com/user-attachments/assets/8fe99911-a8f1-451e-85a6-1137ec5c0ac7" />
+<img width="1406" height="816" alt="log" src="https://github.com/user-attachments/assets/19dba1cf-0400-447e-9125-33da5c2c0b3d" />
+
                                                                                                                                  
 Версия 0.0.5 - поправлена работа с датчиками, не совсем доделана функция сохранения настроек колонок.                                                    
                                                                                                                                                                                                      
