@@ -1,5 +1,6 @@
 # MP-GeoSight 0.1.19
-                                                                                                                                  
+ <img width="1752" height="1017" alt="log" src="https://github.com/user-attachments/assets/8fe99911-a8f1-451e-85a6-1137ec5c0ac7" />
+                                                                                                                                 
 Мне очень не нравится родной GeoSight поэтому потихоньку создается этот проект как альтернатива.                                                                                                                                                                                              
                                                                                                                                   
                                                                                                                                   
