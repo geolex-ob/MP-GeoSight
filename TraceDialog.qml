@@ -108,12 +108,12 @@ Dialog {
         unitStr = sensorCatalog.displayUnit(t.sensorId)
         titleStr = t.title; colorStr = t.color; minV = t.min; maxV = t.max
           alarmEnabled = t.alarmEnabled === true
-          alarmMinV = t.alarmMin || 0
-          alarmMaxV = t.alarmMax || 100
+          alarmMinV = Math.round((t.alarmMin || 0) * 100) / 100
+          alarmMaxV = Math.round((t.alarmMax || 100) * 100) / 100
         titleField.text = t.title; minField.text = t.min; maxField.text = t.max
           alarmCheck.checked = alarmEnabled
-          alarmMinField.text = String(alarmMinV)
-          alarmMaxField.text = String(alarmMaxV)
+          alarmMinField.text = alarmMinV.toFixed(2)
+          alarmMaxField.text = alarmMaxV.toFixed(2)
         syncColLog()
         open()
     }
@@ -371,37 +371,36 @@ Dialog {
 
             // === Сигнализация ===
             RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                CheckBox {
-                    id: alarmCheck
-                    text: "Сигнализация"
-                    checked: dlg.alarmEnabled
-                    onCheckedChanged: dlg.alarmEnabled = checked
-                }
-                Label { text: "Мин:"; color: dlg.win.ink; font.pixelSize: 12 }
-                TextField {
-                    id: alarmMinField
-                    Layout.preferredWidth: 80
-                    font.pixelSize: 12; font.family: "Monospace"; color: dlg.win.ink
-                    validator: DoubleValidator { notation: DoubleValidator.StandardNotation }
-                    onEditingFinished: dlg.alarmMinV = parseFloat(text) || 0
-                    background: Rectangle { radius: 6; color: activeFocus ? "#FDF8EC" : "#FFFFFF"
-                                            border.color: activeFocus ? dlg.win.accent : dlg.win.line }
-                }
-                Label { text: "Макс:"; color: dlg.win.ink; font.pixelSize: 12 }
-                TextField {
-                    id: alarmMaxField
-                    Layout.preferredWidth: 80
-                    font.pixelSize: 12; font.family: "Monospace"; color: dlg.win.ink
-                    validator: DoubleValidator { notation: DoubleValidator.StandardNotation }
-                    onEditingFinished: dlg.alarmMaxV = parseFloat(text) || 100
-                    background: Rectangle { radius: 6; color: activeFocus ? "#FDF8EC" : "#FFFFFF"
-                                            border.color: activeFocus ? dlg.win.accent : dlg.win.line }
-                }
-                Label { text: dlg.unitStr; color: "#8894A0"; font.pixelSize: 12 }
-                Item { Layout.fillWidth: true }
-            }
+    Layout.fillWidth: true
+    spacing: 6
+    CheckBox { id: alarmCheck; text: "Сигнализация"; checked: dlg.alarmEnabled; onCheckedChanged: dlg.alarmEnabled = checked }
+    Label { text: "Мин:"; color: dlg.win.ink; font.pixelSize: 12 }
+    TextField {
+        id: alarmMinField
+        Layout.preferredWidth: 90
+        font.pixelSize: 12; font.family: "Monospace"; color: dlg.win.ink
+        validator: DoubleValidator { decimals: 2; notation: DoubleValidator.StandardNotation; locale: "C" }
+        onEditingFinished: { dlg.alarmMinV = Math.round((parseFloat(text.replace(",", ".")) || 0) * 100) / 100; text = dlg.alarmMinV.toFixed(2) }
+        background: Rectangle { radius: 6; color: alarmMinField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+                                border.color: alarmMinField.activeFocus ? dlg.win.accent : dlg.win.line }
+    }
+    Button { text: "−"; Layout.preferredWidth: 28; onClicked: { dlg.alarmMinV = Math.round((dlg.alarmMinV - 0.01) * 100) / 100; alarmMinField.text = dlg.alarmMinV.toFixed(2) } }
+    Button { text: "+"; Layout.preferredWidth: 28; onClicked: { dlg.alarmMinV = Math.round((dlg.alarmMinV + 0.01) * 100) / 100; alarmMinField.text = dlg.alarmMinV.toFixed(2) } }
+    Label { text: "Макс:"; color: dlg.win.ink; font.pixelSize: 12 }
+    TextField {
+        id: alarmMaxField
+        Layout.preferredWidth: 90
+        font.pixelSize: 12; font.family: "Monospace"; color: dlg.win.ink
+        validator: DoubleValidator { decimals: 2; notation: DoubleValidator.StandardNotation; locale: "C" }
+        onEditingFinished: { dlg.alarmMaxV = Math.round((parseFloat(text.replace(",", ".")) || 100) * 100) / 100; text = dlg.alarmMaxV.toFixed(2) }
+        background: Rectangle { radius: 6; color: alarmMaxField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+                                border.color: alarmMaxField.activeFocus ? dlg.win.accent : dlg.win.line }
+    }
+    Button { text: "−"; Layout.preferredWidth: 28; onClicked: { dlg.alarmMaxV = Math.round((dlg.alarmMaxV - 0.01) * 100) / 100; alarmMaxField.text = dlg.alarmMaxV.toFixed(2) } }
+    Button { text: "+"; Layout.preferredWidth: 28; onClicked: { dlg.alarmMaxV = Math.round((dlg.alarmMaxV + 0.01) * 100) / 100; alarmMaxField.text = dlg.alarmMaxV.toFixed(2) } }
+    Label { text: dlg.unitStr; color: "#8894A0"; font.pixelSize: 12 }
+    Item { Layout.fillWidth: true }
+}
 
             Rectangle {
                 Layout.fillWidth: true
