@@ -36,6 +36,10 @@ ApplicationWindow {
     property bool didDrag: false
     property int pendingRemoveCol: -1
     property string colSig: ""
+    property var alarmFlashSensors: []
+    property int alarmPhase: 0
+    property bool alarmCooldown: false  // список sensorId с активным миганием
+    property bool alarmDialogShown: false
 
     // ---- ЛИНЕЙКА ----
     property bool rulerMode: false
@@ -61,6 +65,62 @@ ApplicationWindow {
     property int headerBand: 34 + chartManager.maxTraceRows * 26 + ((root.colRev, root.computeAnyLog()) ? 16 : 0)
     Timer { interval: 1000; running: true; repeat: true; onTriggered: root.tick++ }
 
+
+    Timer {
+        id: alarmCooldownTimer
+        interval: 10000
+        running: false
+        repeat: false
+        onTriggered: root.alarmCooldown = false
+    }
+
+    Timer {
+        id: alarmFlashTimer
+        interval: 500
+        running: true
+        repeat: true
+        onTriggered: root.alarmPhase = (root.alarmPhase + 1) % 2
+    }
+
+    Timer {
+        id: alarmCheckTimer
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: {
+            console.log("=== alarmCheckTimer triggered ===")
+            var flashNow = []
+            for (var c = 0; c < chartManager.rowCount(); ++c) {
+                var traces = chartManager.tracesOf(c)
+                for (var i = 0; i < traces.length; ++i) {
+                    var tr = traces[i]
+                    if (!tr.alarmEnabled) continue
+                    var val = dataStore.value(tr.sensorId)
+                    if (val < tr.alarmMin || val > tr.alarmMax) {
+                        console.log("ALARM: sensorId=" + tr.sensorId + " val=" + val + " min=" + tr.alarmMin + " max=" + tr.alarmMax + " enabled=" + tr.alarmEnabled)
+                        flashNow.push(tr.sensorId)
+                        if (!root.alarmDialogShown && !root.alarmCooldown) {
+                            console.log("SHOWING ALARM DIALOG for sensorId=" + tr.sensorId)
+                            root.alarmDialogShown = true
+                            root.alarmCooldown = true
+                            alarmCooldownTimer.restart()
+                            alarmWarningDialog.sensorTitle = tr.title
+                            alarmWarningDialog.sensorValue = val.toFixed(2)
+                            alarmWarningDialog.alarmMin = tr.alarmMin
+                            alarmWarningDialog.alarmMax = tr.alarmMax
+                            alarmWarningDialog.open()
+                            root.alarmCooldown = true
+                            alarmCooldownTimer.start()
+                        }
+                    }
+                }
+            }
+            root.alarmFlashSensors = flashNow
+        }
+    }
+
+    
+
     function wheelStep() { return Math.max(30, chartManager.timeWindow / 10) }
     function maxOffset() {
         return Math.min(96 * 3600, Math.max(0, dataStore.bufferedHours() * 3600 - chartManager.timeWindow))
@@ -75,8 +135,8 @@ ApplicationWindow {
     }
     function hdrValue(sid, col) {
         if (chartManager.columnLog(col) && typeof dataStore.freshValue === "function")
-            return Number(dataStore.freshValue(sid, 240))
-            return Number(dataStore.value(sid))
+            return Number(dataStore.freshValue(sid, 120))
+            return Number(dataStore.freshValue(sid, 0))
     }
     function computeAnyLog() {
         for (var c = 0; c < chartManager.rowCount(); ++c)
@@ -594,15 +654,19 @@ ApplicationWindow {
                                 Column {
                                     anchors.fill: parent
                                     spacing: 0
-                                    Text {
-                                        width: parent.width
-                                        height: 14
-                                        font.pixelSize: chartManager.headerFontPx
-                                        font.bold: true
-                                        color: modelData.color
-                                        text: (root.tick, modelData.title + " = " +
-                                        root.fmtVal(root.hdrValue(modelData.sensorId, hdrRect.index), hdrRect.index))
-                                        elide: Text.ElideRight
+                                    Rectangle {
+                                        width: parent.width; height: 14; radius: 2
+                                        color: root.alarmFlashSensors.indexOf(modelData.sensorId) >= 0
+                                               ? ((Math.floor(root.tick * 2) % 2 === 0) ? "#FF4444" : "transparent")
+                                               : "transparent"
+                                        Text {
+                                            anchors.fill: parent; anchors.leftMargin: 2
+                                            font.pixelSize: chartManager.headerFontPx; font.bold: true
+                                            color: modelData.color
+                                            text: (root.tick, modelData.title + " = " +
+                                                   root.fmtVal(root.hdrValue(modelData.sensorId, hdrRect.index), hdrRect.index))
+                                            elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
+                                        }
                                     }
                                     Row {
                                         width: parent.width
@@ -996,6 +1060,27 @@ ApplicationWindow {
                 sig += chartManager.columnLog(i) + "," + chartManager.columnMin(i) + "," +
                 chartManager.columnMax(i) + "," + chartManager.columnWeight(i) + ";"
                 if (sig !== root.colSig) { root.colSig = sig; root.colRev++ }
+        }
+    }
+
+    Dialog {
+        id: alarmWarningDialog
+        property string sensorTitle: ""
+        property string sensorValue: ""
+        property double alarmMin: 0
+        property double alarmMax: 0
+        title: "Выход за границы"
+        modal: true
+        width: 420
+        anchors.centerIn: Overlay.overlay
+        standardButtons: Dialog.Ok
+        onAccepted: root.alarmDialogShown = false
+        contentItem: ColumnLayout {
+            spacing: 8
+            Label { text: "Параметр: " + alarmWarningDialog.sensorTitle; font.bold: true; color: root.bad; Layout.fillWidth: true }
+            Label { text: "Текущее значение: " + alarmWarningDialog.sensorValue; font.family: "Monospace"; Layout.fillWidth: true }
+            Label { text: "Допустимо: " + alarmWarningDialog.alarmMin.toFixed(2) + " ... " + alarmWarningDialog.alarmMax.toFixed(2)
+                    color: "#6B7A88"; Layout.fillWidth: true }
         }
     }
 

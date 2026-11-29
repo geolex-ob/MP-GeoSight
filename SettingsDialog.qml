@@ -38,6 +38,7 @@ Dialog {
             contentItem: Rectangle { implicitWidth: 8; radius: 4; color: dlg.win.inkSoft }
         }
         ColumnLayout {
+
             Row {
                 spacing: 10
                 Label { text: "Вид метки:"; font.pixelSize: 12; color: "#12314E"; anchors.verticalCenter: parent.verticalCenter }

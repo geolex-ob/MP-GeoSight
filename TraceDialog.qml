@@ -23,6 +23,9 @@ Dialog {
     property string unitStr: ""
     property real minV: 0
     property real maxV: 100
+    property bool alarmEnabled: false
+    property real alarmMinV: 0
+    property real alarmMaxV: 100
     property bool colLog: false
     property int tick: 0
     property var fullList: []
@@ -90,6 +93,9 @@ Dialog {
         searchField.text = ""
         refreshList()
         colorStr = "#0033CC"
+          alarmEnabled = false
+          alarmMinV = 0
+          alarmMaxV = 100
         setSensor(fullList.length ? fullList[0].id : 200)
         syncColLog()
         open()
@@ -101,7 +107,13 @@ Dialog {
         sensorId = t.sensorId
         unitStr = sensorCatalog.displayUnit(t.sensorId)
         titleStr = t.title; colorStr = t.color; minV = t.min; maxV = t.max
+          alarmEnabled = t.alarmEnabled === true
+          alarmMinV = t.alarmMin || 0
+          alarmMaxV = t.alarmMax || 100
         titleField.text = t.title; minField.text = t.min; maxField.text = t.max
+          alarmCheck.checked = alarmEnabled
+          alarmMinField.text = String(alarmMinV)
+          alarmMaxField.text = String(alarmMaxV)
         syncColLog()
         open()
     }
@@ -114,6 +126,18 @@ Dialog {
         if (colLog) chartManager.setColumnRange(colIndex, mn, mx)
         if (editMode) chartManager.updateTrace(colIndex, traceId, sensorId, ttl, colorStr, mn, mx)
         else chartManager.addTrace(colIndex, sensorId, ttl, colorStr, mn, mx)
+
+          // Сохраняем настройки сигнализации через метод C++
+          if (traceId > 0) {
+              chartManager.setTraceAlarm(colIndex, traceId, alarmEnabled, alarmMinV, alarmMaxV)
+          } else {
+              // Для нового параметра — находим последний добавленный
+              var traces = chartManager.tracesOf(colIndex)
+              if (traces.length > 0) {
+                  var lastId = traces[traces.length - 1].id
+                  chartManager.setTraceAlarm(colIndex, lastId, alarmEnabled, alarmMinV, alarmMaxV)
+              }
+          }
         win.toast(editMode ? "Параметр обновлён" : "Параметр добавлен в колонку " + (colIndex + 1))
         close()
     }
@@ -343,6 +367,40 @@ Dialog {
                     }
                     background: Rectangle { radius: 6; color: "#FFFFFF"; border.color: colCombo.hovered ? dlg.win.accent : dlg.win.line }
                 }
+            }
+
+            // === Сигнализация ===
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                CheckBox {
+                    id: alarmCheck
+                    text: "Сигнализация"
+                    checked: dlg.alarmEnabled
+                    onCheckedChanged: dlg.alarmEnabled = checked
+                }
+                Label { text: "Мин:"; color: dlg.win.ink; font.pixelSize: 12 }
+                TextField {
+                    id: alarmMinField
+                    Layout.preferredWidth: 80
+                    font.pixelSize: 12; font.family: "Monospace"; color: dlg.win.ink
+                    validator: DoubleValidator { notation: DoubleValidator.StandardNotation }
+                    onEditingFinished: dlg.alarmMinV = parseFloat(text) || 0
+                    background: Rectangle { radius: 6; color: activeFocus ? "#FDF8EC" : "#FFFFFF"
+                                            border.color: activeFocus ? dlg.win.accent : dlg.win.line }
+                }
+                Label { text: "Макс:"; color: dlg.win.ink; font.pixelSize: 12 }
+                TextField {
+                    id: alarmMaxField
+                    Layout.preferredWidth: 80
+                    font.pixelSize: 12; font.family: "Monospace"; color: dlg.win.ink
+                    validator: DoubleValidator { notation: DoubleValidator.StandardNotation }
+                    onEditingFinished: dlg.alarmMaxV = parseFloat(text) || 100
+                    background: Rectangle { radius: 6; color: activeFocus ? "#FDF8EC" : "#FFFFFF"
+                                            border.color: activeFocus ? dlg.win.accent : dlg.win.line }
+                }
+                Label { text: dlg.unitStr; color: "#8894A0"; font.pixelSize: 12 }
+                Item { Layout.fillWidth: true }
             }
 
             Rectangle {
