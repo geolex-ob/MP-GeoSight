@@ -27,6 +27,10 @@ class GeoChartItem : public QQuickPaintedItem
     Q_PROPERTY(QVariantList traces READ traces WRITE setTraces NOTIFY paramsChanged)
     Q_PROPERTY(int windowSeconds READ windowSeconds WRITE setWindowSeconds NOTIFY paramsChanged)
     Q_PROPERTY(int offsetSeconds READ offsetSeconds WRITE setOffsetSeconds NOTIFY paramsChanged)
+    Q_PROPERTY(double staleSeconds READ staleSeconds WRITE setStaleSeconds NOTIFY paramsChanged)
+    double staleSeconds() const { return m_staleSec; }
+    void setStaleSeconds(double v) { if (qFuzzyCompare(m_staleSec, v)) return; m_staleSec = v; update(); }
+    double m_staleSec = 120.0;
     Q_PROPERTY(bool logScale READ logScale WRITE setLogScale NOTIFY paramsChanged)
     Q_PROPERTY(double sharedMin READ sharedMin WRITE setSharedMin NOTIFY paramsChanged)
     Q_PROPERTY(double sharedMax READ sharedMax WRITE setSharedMax NOTIFY paramsChanged)

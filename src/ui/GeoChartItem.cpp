@@ -380,7 +380,9 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
 
                                         QVector<double> bMin(buckets, inf), bMax(buckets, -inf);
                                         QVector<bool> bHas(buckets, false);
+                                        QVector<double> bLastT(buckets, -inf);
                                         for (int i = first; i < s.size(); ++i) {
+                                            if (s[i].t > tEnd) break;              // не берём данные из будущего окна
                                             int b = int((s[i].t - tStart) / m_window * buckets);
                                             b = qBound(0, b, buckets - 1);
                                             const double v = s[i].v;
@@ -388,37 +390,49 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                             if (m_log && !(v > 0)) continue;
                                             if (!bHas[b]) { bHas[b] = true; bMin[b] = v; bMax[b] = v; }
                                             else { bMin[b] = qMin(bMin[b], v); bMax[b] = qMax(bMax[b], v); }
+                                            bLastT[b] = qMax(bLastT[b], s[i].t);
                                         }
 
-                                        if (m_log) {
-                                            for (int b = 0; b < buckets; ++b) {
-                                                if (!bHas[b]) { bHas[b] = true; bMin[b] = kLogZero; bMax[b] = kLogZero; }
-                                            }
-                                        }
 
-                                        QPainterPath path;
+
+                                                                                QPainterPath path;
                                         bool started = false;
+                                        double carryV = std::numeric_limits<double>::quiet_NaN();
+                                        double carryT = -inf;
+                                        const double zeroV = m_log ? kLogZero : 0.0;
                                         for (int b = 0; b < buckets; ++b) {
-                                            if (!bHas[b]) continue;
                                             const double y = padT + (b + 0.5) * ph / buckets;
-                                            const double xa = X(bMin[b]);
-                                            const double xb = X(bMax[b]);
-                                            if (!std::isfinite(xa) || !std::isfinite(xb)) continue;
+                                            const double tb = tStart + (b + 0.5) / buckets * m_window;
+                                            double v1, v2;
+                                            if (bHas[b]) {
+                                                v1 = bMin[b]; v2 = bMax[b];
+                                                carryV = bMax[b]; carryT = bLastT[b];
+                                            } else {
+                                                if (std::isfinite(carryV) && (tb - carryT) <= m_store->staleSec()) { v1 = carryV; v2 = carryV; }
+                                                else { v1 = zeroV; v2 = zeroV; }
+                                            }
+                                            const double xa = X(v1);
+                                            const double xb = X(v2);
+                                            if (!std::isfinite(xa) || !std::isfinite(xb)) { started = false; continue; }
                                             const double x1 = qBound(padL, xa, padL + pw);
                                             const double x2 = qBound(padL, xb, padL + pw);
                                             if (!started) { path.moveTo(x1, y); started = true; }
                                             else path.lineTo(x1, y);
                                             path.lineTo(x2, y);
                                         }
-
                                         QPen line(color);
                                         line.setWidthF(1.2);
                                         p->setPen(line);
                                         p->setBrush(Qt::NoBrush);
                                         p->drawPath(path);
 
-                                        double latest = m_store->latest(uint16_t(sensor));
-                                        if (m_log && (!std::isfinite(latest) || !(latest > 0))) latest = kLogZero;
+                                                                                double latest = m_log ? kLogZero : 0.0;
+                                        for (int i = s.size() - 1; i >= 0; --i) {
+                                            if (s[i].t <= tEnd) {
+                                                if (tEnd - s[i].t <= m_store->staleSec() && std::isfinite(s[i].v) && (!m_log || s[i].v > 0)) latest = s[i].v;
+                                                break;
+                                            }
+                                        }
                                         const double lx = X(latest);
                                         curMarks.append(qMakePair(qBound(padL, std::isfinite(lx) ? lx : padL, padL + pw), color));
                                         p->setPen(grid);
