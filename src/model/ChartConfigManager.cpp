@@ -76,6 +76,9 @@ void ChartConfigManager::load()
                 t.color = o.value("color").toString("#0000CC");
                 t.mn = o.value("min").toDouble(0);
                 t.mx = o.value("max").toDouble(100);
+                t.alarmMin = o.value("alarmMin").toDouble(0);
+                t.alarmMax = o.value("alarmMax").toDouble(100);
+                t.alarmEnabled = o.value("alarmEnabled").toBool(false);
                 c.traces.append(t);
             }
             m_cols.append(c);
@@ -177,6 +180,10 @@ QVariant ChartConfigManager::data(const QModelIndex &index, int role) const
     for (const Trace &t : m_cols[index.row()].traces) {
         QVariantMap m;
         m["id"] = t.id;
+        m["alarmEnabled"] = t.alarmEnabled;
+        m["alarmMin"] = t.alarmMin;
+        m["alarmMax"] = t.alarmMax;
+        
         m["sensorId"] = t.sensorId;
         m["title"] = t.title;
         m["color"] = t.color;
@@ -303,6 +310,27 @@ void ChartConfigManager::updateTrace(int col, int traceId, int sensorId, const Q
         emit configChanged();
         return;
     }
+}
+
+
+void ChartConfigManager::setTraceAlarm(int col, int traceId, bool enabled, double min, double max)
+{
+    qDebug() << "setTraceAlarm called: col=" << col << "traceId=" << traceId << "enabled=" << enabled << "min=" << min << "max=" << max;
+    if (col < 0 || col >= m_cols.size()) return;
+    Column &c = m_cols[col];
+    for (Trace &tr : c.traces) {
+        if (tr.id == traceId) {
+            tr.alarmEnabled = enabled;
+            tr.alarmMin = min;
+            tr.alarmMax = max;
+            qDebug() << "Alarm saved for trace" << tr.id << ":" << tr.alarmEnabled << tr.alarmMin << tr.alarmMax;
+            emit dataChanged(index(col), index(col));
+            save();
+            emit configChanged();
+            return;
+        }
+    }
+    qDebug() << "Trace not found for id=" << traceId;
 }
 
 void ChartConfigManager::removeTrace(int col, int traceId)

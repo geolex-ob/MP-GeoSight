@@ -11,6 +11,9 @@ struct Trace {
     QString color;
     double mn = 0;
     double mx = 100;
+    double alarmMin = 0;
+    double alarmMax = 100;
+    bool alarmEnabled = false;
 };
 
 struct Comment {
@@ -113,7 +116,8 @@ public:
     Q_INVOKABLE void removeColumn(int col);
     Q_INVOKABLE void addTrace(int col, int sensorId, const QString &title,
                               const QString &color, double mn, double mx);
-    Q_INVOKABLE void updateTrace(int col, int traceId, int sensorId, const QString &title,
+    Q_INVOKABLE     void setTraceAlarm(int col, int traceId, bool enabled, double min, double max);
+Q_INVOKABLE void updateTrace(int col, int traceId, int sensorId, const QString &title,
                                  const QString &color, double mn, double mx);
     Q_INVOKABLE void removeTrace(int col, int traceId);
 
