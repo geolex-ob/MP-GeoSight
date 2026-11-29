@@ -386,7 +386,7 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                             int b = int((s[i].t - tStart) / m_window * buckets);
                                             b = qBound(0, b, buckets - 1);
                                             const double v = s[i].v;
-                                            if (!std::isfinite(v)) continue;
+                                            if (!std::isfinite(v) || v == 0.0) continue;
                                             if (m_log && !(v > 0)) continue;
                                             if (!bHas[b]) { bHas[b] = true; bMin[b] = v; bMax[b] = v; }
                                             else { bMin[b] = qMin(bMin[b], v); bMax[b] = qMax(bMax[b], v); }
@@ -395,22 +395,35 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
 
 
 
-                                                                                QPainterPath path;
+                                                                                                                        QVector<double> tmsG;
+                                        for (int i = first; i < s.size(); ++i) { if (s[i].t > tEnd) break; tmsG.append(s[i].t); }
+                                        double medG = 0.0;
+                                        if (tmsG.size() > 2) {
+                                            QVector<double> dG;
+                                            for (int k = 0; k + 1 < tmsG.size(); ++k) dG.append(tmsG[k+1] - tmsG[k]);
+                                            std::sort(dG.begin(), dG.end());
+                                            medG = dG[dG.size()/2];
+                                        }
+                                        const double gapG = qMax(30.0, 5.0 * medG);
+                                        const double zvG = m_log ? kLogZero : 0.0;
+                                        double cvG = std::numeric_limits<double>::quiet_NaN();
+                                        double ctG = -inf;
+                                        const double ltG = tmsG.isEmpty() ? -inf : tmsG.last();
+                                        int njG = 0;
+                                        QPainterPath path;
                                         bool started = false;
-                                        double carryV = std::numeric_limits<double>::quiet_NaN();
-                                        double carryT = -inf;
-                                        const double zeroV = m_log ? kLogZero : 0.0;
                                         for (int b = 0; b < buckets; ++b) {
                                             const double y = padT + (b + 0.5) * ph / buckets;
                                             const double tb = tStart + (b + 0.5) / buckets * m_window;
+                                            while (njG < tmsG.size() && tmsG[njG] <= tb) ++njG;
+                                            const double nextT = njG < tmsG.size() ? tmsG[njG] : inf;
                                             double v1, v2;
-                                            if (bHas[b]) {
-                                                v1 = bMin[b]; v2 = bMax[b];
-                                                carryV = bMax[b]; carryT = bLastT[b];
-                                            } else {
-                                                if (std::isfinite(carryV) && (tb - carryT) <= m_store->staleSec()) { v1 = carryV; v2 = carryV; }
-                                                else { v1 = zeroV; v2 = zeroV; }
-                                            }
+                                            if (bHas[b]) { v1 = bMin[b]; v2 = bMax[b]; cvG = bMax[b]; ctG = tb; }
+                                            else if (!std::isfinite(cvG)) { started = false; continue; }
+                                            else if (nextT - ctG > gapG) { v1 = v2 = zvG; }
+                                            else if (tb <= ltG) { v1 = v2 = cvG; }
+                                            else if ((tb - ctG) <= m_store->staleSec()) { v1 = v2 = cvG; }
+                                            else { v1 = v2 = zvG; }
                                             const double xa = X(v1);
                                             const double xb = X(v2);
                                             if (!std::isfinite(xa) || !std::isfinite(xb)) { started = false; continue; }
