@@ -319,7 +319,7 @@ ApplicationWindow {
         background: Rectangle { color: root.ink; implicitHeight: 32 }
         palette.windowText: "#FFFFFF"
         palette.highlight: root.accent
-        palette.highlightedText: "#12314E"
+        palette.highlightedText: "#85D0FF"
         Menu {
             width: 300
             title: "Меню"
@@ -331,10 +331,10 @@ ApplicationWindow {
             MenuItem { text: "Настройки подключения…"; onTriggered: settingsDialog.open() }
             MenuSeparator { }
             MenuItem {
-                text: "Сохранить настройки отображения"
-                onTriggered: { chartManager.saveNow(); root.toast("Настройки отображения сохранены в charts.json") }
+                text: "Сохранить настройки колонок"
+                onTriggered: { chartManager.saveNow(); root.toast("Настройки колонок сохранены в charts.json") }
             }
-            MenuItem { text: "Сбросить настройки отображения…"; onTriggered: resetConfirm.open() }
+            MenuItem { text: "Сбросить настройки колонок…"; onTriggered: resetConfirm.open() }
             Menu {
                 width: 300
                 title: "Профили (.cfg)"
@@ -349,7 +349,7 @@ ApplicationWindow {
                 Menu {
                     width: 300
                     id: libMenu
-                    title: "Библиотека профилей"
+                    title: "Библиотека профилей колонок"
                     palette.text: root.ink
                     palette.highlight: "#FDF3DC"
                     background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
@@ -377,12 +377,12 @@ ApplicationWindow {
                 id: rulerItem
                 checkable: true
                 checked: root.rulerMode
-                text: (checked ? "✓  " : "     ") + "Линейка вместо метки (все параметры)"
+                text: (checked ? "✓  " : "     ") + "Линейки или Метки"
                 onTriggered: {
                     root.rulerMode = checked
                     if (!checked) root.rulerClearAll()
                         root.toast(checked ? "Линейка: двойной клик ставит метки на всех параметрах всех колонок"
-                        : "Обычные метки")
+                        : "Обычные Метки")
                 }
             }
             MenuItem {
@@ -520,7 +520,7 @@ ApplicationWindow {
                 caption: "СВЕЧИ, шт"
                 bar: "#C22B2B"
                 val: (root.tick, dataStore.secondsSinceUpdate() < 0 ? "—"
-                : Number(dataStore.value(chartManager.standsSensorId)).toFixed(0))
+                : Number(dataStore.value(chartManager.standsSensorId)).toFixed(1))
             }
             ValueBox {
                 caption: "ДОЛОТО, м"

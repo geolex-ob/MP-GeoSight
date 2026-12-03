@@ -7,7 +7,7 @@ Dialog {
     title: "Настройки подключения и отображения"
     modal: true
     width: 800
-    height: 700
+    height: 570
     anchors.centerIn: Overlay.overlay
     closePolicy: Popup.CloseOnEscape
 
@@ -39,17 +39,6 @@ Dialog {
         }
         ColumnLayout {
 
-            Row {
-                spacing: 10
-                Label { text: "Вид метки:"; font.pixelSize: 12; color: "#12314E"; anchors.verticalCenter: parent.verticalCenter }
-                RadioButton { text: "Метка";   checked: !root.rulerMode; onClicked: root.rulerMode = false }
-                RadioButton { text: "Линейка"; checked:  root.rulerMode; onClicked: root.rulerMode = true }
-            }
-            Label {
-                text: "Линейка ставит метки сразу на всех параметрах всех колонок."
-                font.pixelSize: 10; color: "#8894A0"; wrapMode: Text.Wrap
-                width: parent ? parent.width : 300
-            }
 
             id: settingsCol
             width: parent.width

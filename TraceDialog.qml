@@ -8,7 +8,7 @@ Dialog {
     title: editMode ? "Параметр колонки" : "Новый параметр"
     modal: true
     width: 800
-    height: 800
+    height: 700
     anchors.centerIn: Overlay.overlay
     closePolicy: Popup.CloseOnEscape
 
