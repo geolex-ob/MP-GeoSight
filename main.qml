@@ -1240,7 +1240,7 @@ ApplicationWindow {
         id: infoDialog
         property int idx: 0
         title: "Настройка информационного окна"
-        modal: true; width: 440
+        modal: true; width: 520
         anchors.centerIn: Overlay.overlay
         function openFor(i) {
             idx = i
