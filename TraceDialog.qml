@@ -41,6 +41,16 @@ Dialog {
         var b = parseInt(hex.substr(5, 2), 16) / 255
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
+    function fmtScale(v) {
+        v = Number(v)
+        if (!isFinite(v)) return ""
+        if (colLog) {
+            var s = v.toFixed(10)
+            if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "")
+            return s
+        }
+        return v.toFixed(1)
+    }
     function refreshList() { fullList = sensorCatalog.csvSensors(); filterList() }
     function filterList() {
         var q = searchField.text.trim().toLowerCase()
@@ -60,7 +70,7 @@ Dialog {
         minV = sensorCatalog.displayMin(id)
         maxV = sensorCatalog.displayMax(id)
         titleField.text = titleStr
-        if (!dlg.colLog) { minField.text = minV; maxField.text = maxV }
+        if (!dlg.colLog) { minField.text = dlg.fmtScale(minV); maxField.text = dlg.fmtScale(maxV) }
     }
     function decadeRange() {
         var ts = chartManager.tracesOf(dlg.colIndex)
@@ -80,8 +90,8 @@ Dialog {
     function syncColLog() {
         colLog = chartManager.columnLog(dlg.colIndex)
         if (colLog) {
-            minField.text = chartManager.columnMin(dlg.colIndex)
-            maxField.text = chartManager.columnMax(dlg.colIndex)
+            minField.text = dlg.fmtScale(chartManager.columnMin(dlg.colIndex))
+            maxField.text = dlg.fmtScale(chartManager.columnMax(dlg.colIndex))
         }
     }
     function rangeEdited() {
@@ -118,7 +128,7 @@ Dialog {
           lineStyleV = t.lineStyle || 0
           widthSpin.value = Math.round(lineWidthV * 10)
           styleCombo.currentIndex = lineStyleV
-        titleField.text = t.title; minField.text = t.min; maxField.text = t.max
+        titleField.text = t.title; minField.text = dlg.fmtScale(t.min); maxField.text = dlg.fmtScale(t.max)
           alarmCheck.checked = alarmEnabled
           alarmMinField.text = alarmMinV.toFixed(2)
           alarmMaxField.text = alarmMaxV.toFixed(2)
@@ -129,6 +139,7 @@ Dialog {
         var mn = parseFloat(minField.text), mx = parseFloat(maxField.text)
         if (isNaN(mn)) mn = 0
         if (isNaN(mx) || mx <= mn) mx = mn + 1
+        if (!colLog) { mn = Math.round(mn * 10) / 10; mx = Math.round(mx * 10) / 10 }
         var ttl = titleField.text.trim()
         if (ttl === "") ttl = sensorCatalog.displayName(dlg.sensorId)
         if (colLog) chartManager.setColumnRange(colIndex, mn, mx)
@@ -310,9 +321,9 @@ Dialog {
                         if (log) {
                             var r = dlg.decadeRange()
                             chartManager.setColumnRange(dlg.colIndex, r[0], r[1])
-                            minField.text = r[0]; maxField.text = r[1]
+                            minField.text = dlg.fmtScale(r[0]); maxField.text = dlg.fmtScale(r[1])
                         } else {
-                            minField.text = dlg.minV; maxField.text = dlg.maxV
+                            minField.text = dlg.fmtScale(dlg.minV); maxField.text = dlg.fmtScale(dlg.maxV)
                         }
                     }
                     background: Rectangle { radius: 6; color: "#FFFFFF"; border.color: scaleCombo.hovered ? dlg.win.accent : dlg.win.line }
@@ -354,10 +365,10 @@ Dialog {
                         if (dlg.colLog) {
                             var dr = dlg.decadeRange()
                             chartManager.setColumnRange(dlg.colIndex, dr[0], dr[1])
-                            minField.text = dr[0]; maxField.text = dr[1]
+                            minField.text = dlg.fmtScale(dr[0]); maxField.text = dlg.fmtScale(dr[1])
                         } else {
                             var r = dataStore.rangeOf(dlg.sensorId)
-                            minField.text = Number(r[0]).toFixed(2); maxField.text = Number(r[1]).toFixed(2)
+                            minField.text = dlg.fmtScale(Number(r[0]).toFixed(2)); maxField.text = dlg.fmtScale(Number(r[1]).toFixed(2))
                         }
                     } }
                 Item { Layout.fillWidth: true }

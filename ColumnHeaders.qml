@@ -6,6 +6,12 @@ Rectangle {
     id: hdr
     property int colIndex: 0
     property var traces: []
+    function fmtRange(v) {
+        if (!isFinite(v)) return ""
+        var s = v.toFixed(10)
+        if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "")
+        return s
+    }
 
     color: "#FAFAFA"
     border.color: "#999999"
@@ -68,7 +74,7 @@ Rectangle {
                                 color: "#888888"
                                 horizontalAlignment: index === 0 ? Text.AlignLeft :
                                                      index === 4 ? Text.AlignRight : Text.AlignHCenter
-                                text: (modelData.min + (modelData.max - modelData.min) * index / 4).toFixed(1)
+                                text: hdr.fmtRange(chartManager.columnLog(hdr.colIndex) ? Math.pow(10, Math.log10(chartManager.columnMin(hdr.colIndex)) + (Math.log10(chartManager.columnMax(hdr.colIndex)) - Math.log10(chartManager.columnMin(hdr.colIndex))) * index / 4) : (modelData.min + (modelData.max - modelData.min) * index / 4))
                             }
                         }
                     }

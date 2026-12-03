@@ -152,7 +152,7 @@ ApplicationWindow {
                 return out
     }
     function fmtDec(v) {
-        return v >= 0.001 ? String(parseFloat(v.toPrecision(4))) : v.toExponential(0)
+        return v >= 0.001 ? String(parseFloat(v.toPrecision(4))) : (v).toFixed(10).replace(/0+$/, "").replace(/\.$/, "")
     }
     function decadeRange(col) {
         var ts = chartManager.tracesOf(col)
