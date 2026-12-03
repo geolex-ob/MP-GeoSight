@@ -79,6 +79,10 @@ void ChartConfigManager::load()
                 t.alarmMin = o.value("alarmMin").toDouble(0);
                 t.alarmMax = o.value("alarmMax").toDouble(100);
                 t.alarmEnabled = o.value("alarmEnabled").toBool(false);
+                t.lineWidth = o.value("lineWidth").toDouble(1.2);
+                if (!std::isfinite(t.lineWidth) || t.lineWidth < 0.2) t.lineWidth = 1.2;
+                if (t.lineWidth > 8) t.lineWidth = 8;
+                t.lineStyle = qBound(0, o.value("lineStyle").toInt(0), 2);
                 c.traces.append(t);
             }
             m_cols.append(c);
@@ -142,6 +146,8 @@ void ChartConfigManager::save()
             o["color"] = t.color;
             o["min"] = t.mn;
             o["max"] = t.mx;
+            o["lineWidth"] = t.lineWidth;
+            o["lineStyle"] = t.lineStyle;
             ts.append(o);
         }
         QJsonArray cms;
@@ -189,6 +195,8 @@ QVariant ChartConfigManager::data(const QModelIndex &index, int role) const
         m["color"] = t.color;
         m["min"] = t.mn;
         m["max"] = t.mx;
+        m["lineWidth"] = t.lineWidth;
+        m["lineStyle"] = t.lineStyle;
         out.append(m);
     }
     return out;
@@ -331,6 +339,23 @@ void ChartConfigManager::setTraceAlarm(int col, int traceId, bool enabled, doubl
         }
     }
     qDebug() << "Trace not found for id=" << traceId;
+}
+
+void ChartConfigManager::setTraceLine(int col, int traceId, double width, int style)
+{
+    if (col < 0 || col >= m_cols.size()) return;
+    if (!std::isfinite(width) || width < 0.2) width = 1.2;
+    if (width > 8) width = 8;
+    style = qBound(0, style, 2);
+    for (Trace &tr : m_cols[col].traces) {
+        if (tr.id != traceId) continue;
+        tr.lineWidth = width;
+        tr.lineStyle = style;
+        emit dataChanged(index(col), index(col));
+        save();
+        emit configChanged();
+        return;
+    }
 }
 
 void ChartConfigManager::removeTrace(int col, int traceId)

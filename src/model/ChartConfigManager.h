@@ -14,6 +14,8 @@ struct Trace {
     double alarmMin = 0;
     double alarmMax = 100;
     bool alarmEnabled = false;
+    double lineWidth = 1.2;
+    int lineStyle = 0;   // 0 solid, 1 dash, 2 dash-dot
 };
 
 struct Comment {
@@ -119,6 +121,7 @@ public:
     Q_INVOKABLE     void setTraceAlarm(int col, int traceId, bool enabled, double min, double max);
 Q_INVOKABLE void updateTrace(int col, int traceId, int sensorId, const QString &title,
                                  const QString &color, double mn, double mx);
+    Q_INVOKABLE void setTraceLine(int col, int traceId, double width, int style);
     Q_INVOKABLE void removeTrace(int col, int traceId);
 
     bool m_rulerMode = false;
