@@ -386,7 +386,7 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                             int b = int((s[i].t - tStart) / m_window * buckets);
                                             b = qBound(0, b, buckets - 1);
                                             const double v = s[i].v;
-                                            if (!std::isfinite(v) || v == 0.0) continue;
+                                            if (!std::isfinite(v)) continue;
                                             if (m_log && !(v > 0)) continue;
                                             if (!bHas[b]) { bHas[b] = true; bMin[b] = v; bMax[b] = v; }
                                             else { bMin[b] = qMin(bMin[b], v); bMax[b] = qMax(bMax[b], v); }
