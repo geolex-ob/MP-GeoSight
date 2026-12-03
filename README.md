@@ -5,7 +5,8 @@
                                                                                                                               
 Проверялась в паре только с GeoScape 1.6.17.
                                                                                                       
-<img width="1406" height="816" alt="log" src="https://github.com/user-attachments/assets/19dba1cf-0400-447e-9125-33da5c2c0b3d" />
+<img width="920" height="549" alt="ццц" src="https://github.com/user-attachments/assets/0d073c40-a933-445e-8edd-98fe4a56a623" />
+
                                                                                                                                                                                                                                                                                                                
 Версия 0.2.3 - Теперь единицы измерений из Sensors.csv отображается в названии параметров. Можно настраивать толщину и тип линии.                 
                                                                                                                               
