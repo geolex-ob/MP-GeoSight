@@ -434,7 +434,12 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                             path.lineTo(x2, y);
                                         }
                                         QPen line(color);
-                                        line.setWidthF(1.2);
+                                        double lw = m.value("lineWidth").toDouble();
+                                        if (!std::isfinite(lw) || lw < 0.2) lw = 1.2;
+                                        if (lw > 8) lw = 8;
+                                        line.setWidthF(lw);
+                                        const int ls = m.value("lineStyle").toInt();
+                                        line.setStyle(ls == 1 ? Qt::DashLine : (ls == 2 ? Qt::DashDotLine : Qt::SolidLine));
                                         p->setPen(line);
                                         p->setBrush(Qt::NoBrush);
                                         p->drawPath(path);
