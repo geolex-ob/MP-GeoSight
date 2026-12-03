@@ -7,8 +7,8 @@ Dialog {
     id: dlg
     title: editMode ? "Параметр колонки" : "Новый параметр"
     modal: true
-    width: 800
-    height: 700
+    width: 630
+    height: 750
     anchors.centerIn: Overlay.overlay
     closePolicy: Popup.CloseOnEscape
 
@@ -26,6 +26,8 @@ Dialog {
     property bool alarmEnabled: false
     property real alarmMinV: 0
     property real alarmMaxV: 100
+    property real lineWidthV: 1.2
+    property int lineStyleV: 0
     property bool colLog: false
     property int tick: 0
     property var fullList: []
@@ -96,6 +98,8 @@ Dialog {
           alarmEnabled = false
           alarmMinV = 0
           alarmMaxV = 100
+          lineWidthV = 1.2
+          lineStyleV = 0
         setSensor(fullList.length ? fullList[0].id : 200)
         syncColLog()
         open()
@@ -110,6 +114,10 @@ Dialog {
           alarmEnabled = t.alarmEnabled === true
           alarmMinV = Math.round((t.alarmMin || 0) * 100) / 100
           alarmMaxV = Math.round((t.alarmMax || 100) * 100) / 100
+          lineWidthV = t.lineWidth || 1.2
+          lineStyleV = t.lineStyle || 0
+          widthSpin.value = Math.round(lineWidthV * 10)
+          styleCombo.currentIndex = lineStyleV
         titleField.text = t.title; minField.text = t.min; maxField.text = t.max
           alarmCheck.checked = alarmEnabled
           alarmMinField.text = alarmMinV.toFixed(2)
@@ -138,6 +146,9 @@ Dialog {
                   chartManager.setTraceAlarm(colIndex, lastId, alarmEnabled, alarmMinV, alarmMaxV)
               }
           }
+        var _lid = traceId
+        if (_lid === 0) { var _ts = chartManager.tracesOf(colIndex); if (_ts.length) _lid = _ts[_ts.length-1].id }
+        if (_lid > 0) chartManager.setTraceLine(colIndex, _lid, lineWidthV, lineStyleV)
         win.toast(editMode ? "Параметр обновлён" : "Параметр добавлен в колонку " + (colIndex + 1))
         close()
     }
@@ -369,6 +380,30 @@ Dialog {
                 }
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Label { text: "Толщина линии:"; color: dlg.win.ink; font.pixelSize: 13; font.bold: true }
+                SpinBox {
+                    id: widthSpin
+                    from: 2; to: 80; stepSize: 1
+                    value: Math.round(dlg.lineWidthV * 10)
+                    onValueModified: dlg.lineWidthV = value / 10
+                    textFromValue: function(v) { return (v / 10).toFixed(1) }
+                    Layout.preferredWidth: 110
+                }
+                Label { text: "Тип линии:"; color: dlg.win.ink; font.pixelSize: 13; font.bold: true }
+                ComboBox {
+                    id: styleCombo
+                    Layout.preferredWidth: 170
+                    model: ["Сплошная", "Пунктир", "Тире-точка"]
+                    currentIndex: dlg.lineStyleV
+                    onActivated: function(i) { dlg.lineStyleV = i }
+                    font.pixelSize: 12
+                }
+                Item { Layout.fillWidth: true }
+            }
+
             // === Сигнализация ===
             RowLayout {
     Layout.fillWidth: true
@@ -421,7 +456,8 @@ Dialog {
                         sharedMin: parseFloat(minField.text) || 0.0001
                         sharedMax: parseFloat(maxField.text) || 10
                         traces: [{ sensorId: dlg.sensorId, title: dlg.titleStr, color: dlg.colorStr,
-                                   min: parseFloat(minField.text) || 0, max: parseFloat(maxField.text) || 100 }]
+                                   min: parseFloat(minField.text) || 0, max: parseFloat(maxField.text) || 100,
+                                   lineWidth: dlg.lineWidthV, lineStyle: dlg.lineStyleV }]
                     }
                 }
             }

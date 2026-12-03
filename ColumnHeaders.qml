@@ -50,7 +50,7 @@ Rectangle {
                         font.pixelSize: 10
                         font.bold: true
                         color: modelData.color
-                        text: modelData.title + " = " +
+                        text: modelData.title + (sensorCatalog.displayUnit(modelData.sensorId) ? " (" + sensorCatalog.displayUnit(modelData.sensorId) + ")" : "") + " = " +
                               Number(dataStore.value(modelData.sensorId)).toFixed(2) + " " +
                               sensorCatalog.displayUnit(modelData.sensorId)
                         elide: Text.ElideRight

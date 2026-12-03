@@ -663,7 +663,7 @@ ApplicationWindow {
                                             anchors.fill: parent; anchors.leftMargin: 2
                                             font.pixelSize: chartManager.headerFontPx; font.bold: true
                                             color: modelData.color
-                                            text: (root.tick, modelData.title + " = " +
+                                            text: (root.tick, modelData.title + (sensorCatalog.displayUnit(modelData.sensorId) ? " (" + sensorCatalog.displayUnit(modelData.sensorId) + ")" : "") + " = " +
                                                    root.fmtVal(root.hdrValue(modelData.sensorId, hdrRect.index), hdrRect.index))
                                             elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
                                         }
