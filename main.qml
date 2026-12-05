@@ -31,6 +31,9 @@ ApplicationWindow {
             console.log("importDb error:", e)
         }
     }
+    function setDbChoice(i, v) { var a = dbChoice.slice(); a[i] = v; dbChoice = a }
+    function setAllDbChoice(v) { var a = []; for (var i = 0; i < dbRows.length; ++i) a.push(v); dbChoice = a }
+    function dbChoiceCount(v) { var n = 0; for (var i = 0; i < dbChoice.length; ++i) if (dbChoice[i] === v) ++n; return n }
     function applyDbSelection() {
         var cur = sensorCatalog.csvSensors(); var rows = []
         for (var i = 0; i < cur.length; ++i) {
@@ -1220,10 +1223,29 @@ ApplicationWindow {
     Dialog {
         id: dbSelectDialog
         title: "Выбор параметров из Sensors.DB"
-        modal: true; width: 780; height: 560
+        modal: true; width: 920; height: 560
         anchors.centerIn: Overlay.overlay
         contentItem: ColumnLayout {
             spacing: 8
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                Label { text: "Для всех:"; color: "#8894A0"; font.pixelSize: 12 }
+                Button { text: "Импортировать"; font.pixelSize: 11; onClicked: win.setAllDbChoice(1) }
+                Button { text: "Не импортировать"; font.pixelSize: 11; onClicked: win.setAllDbChoice(0) }
+                Button { text: "Заменить"; font.pixelSize: 11; onClicked: win.setAllDbChoice(2) }
+                Item { Layout.fillWidth: true }
+                Label { font.pixelSize: 11; color: "#8894A0"
+                    text: "Импортировать: " + win.dbChoiceCount(1) + " · Не импортировать: " + win.dbChoiceCount(0) + " · Заменить: " + win.dbChoiceCount(2) }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                Label { text: "Код"; Layout.preferredWidth: 60; font.bold: true; font.pixelSize: 12 }
+                Label { text: "Название"; Layout.fillWidth: true; font.bold: true; font.pixelSize: 12 }
+                Label { text: "Ед."; Layout.preferredWidth: 60; font.bold: true; font.pixelSize: 12 }
+                Label { text: "Импортировать"; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignHCenter; font.bold: true; font.pixelSize: 12; wrapMode: Text.Wrap }
+                Label { text: "Не импортировать"; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignHCenter; font.bold: true; font.pixelSize: 12; wrapMode: Text.Wrap }
+                Label { text: "Заменить"; Layout.preferredWidth: 110; horizontalAlignment: Text.AlignHCenter; font.bold: true; font.pixelSize: 12 }
+            }
             ListView {
                 id: dbview
                 Layout.fillWidth: true; Layout.fillHeight: true
@@ -1236,12 +1258,31 @@ ApplicationWindow {
                     Label { text: String(modelData.id); Layout.preferredWidth: 60; font.family: "Monospace" }
                     Label { text: modelData.name; Layout.fillWidth: true; elide: Text.ElideRight }
                     Label { text: modelData.unit || ""; Layout.preferredWidth: 60; color: "#8894A0" }
-                    ComboBox {
-                        Layout.preferredWidth: 210
-                        model: ["Не импортировать", "Добавить", "Заменить существующий"]
-                        currentIndex: win.dbChoice[index] !== undefined ? win.dbChoice[index] : 1
-                        onActivated: function(i) { win.dbChoice[index] = i }
+                    Item {
+                        Layout.preferredWidth: 110; Layout.preferredHeight: 34; Layout.fillHeight: true
+                        CheckBox {
+                            anchors.centerIn: parent
+                            Binding on checked { value: win.dbChoice[index] === 1 }
+                            onToggled: win.setDbChoice(index, 1)
+                        }
                     }
+                    Item {
+                        Layout.preferredWidth: 110; Layout.preferredHeight: 34; Layout.fillHeight: true
+                        CheckBox {
+                            anchors.centerIn: parent
+                            Binding on checked { value: win.dbChoice[index] === 0 }
+                            onToggled: win.setDbChoice(index, 0)
+                        }
+                    }
+                    Item {
+                        Layout.preferredWidth: 110; Layout.preferredHeight: 34; Layout.fillHeight: true
+                        CheckBox {
+                            anchors.centerIn: parent
+                            Binding on checked { value: win.dbChoice[index] === 2 }
+                            onToggled: win.setDbChoice(index, 2)
+                        }
+                    }
+
                 }
             }
             RowLayout {
