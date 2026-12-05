@@ -9,6 +9,9 @@ class SensorCatalog : public QObject
     Q_OBJECT
 public:
     bool loadCsv(const QString &path);
+    Q_INVOKABLE QVariantList readSensorsDb();
+    Q_INVOKABLE bool hasSensorsDb();
+    Q_INVOKABLE bool saveCsv(const QVariantList &rows);
     Q_INVOKABLE bool reloadCsv();
     Q_INVOKABLE bool hasCsv() const { return m_hasCsv; }
     Q_INVOKABLE int csvCount() const { return m_csvName.size(); }

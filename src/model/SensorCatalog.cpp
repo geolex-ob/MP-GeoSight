@@ -1,4 +1,14 @@
 #include "SensorCatalog.h"
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QStringDecoder>
+#else
+#include <QTextCodec>
+#endif
+
+#include <cstring>
+#include <QtEndian>
+#include <QDir>
+#include <QTextStream>
 #include <QFile>
 #include <QCoreApplication>
 #include <QDebug>
@@ -243,6 +253,23 @@ bool SensorCatalog::loadCsv(const QString &path)
     return m_hasCsv;
 }
 
+bool SensorCatalog::saveCsv(const QVariantList &rows)
+{
+    QFile f(QCoreApplication::applicationDirPath() + "/Sensors.csv");
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    QTextStream out(&f);
+    for (const QVariant &rv : rows) {
+        const QVariantMap r = rv.toMap();
+        out << r.value("id").toInt() << ","
+            << r.value("name").toString() << ","
+            << r.value("unit").toString() << ","
+            << r.value("mn").toDouble() << ","
+            << r.value("mx").toDouble() << "\n";
+    }
+    f.close();
+    return reloadCsv();
+}
+
 bool SensorCatalog::reloadCsv()
 {
     return loadCsv(QCoreApplication::applicationDirPath() + "/Sensors.csv");
@@ -277,5 +304,138 @@ QVariantList SensorCatalog::csvSensors() const
         m["max"] = m_csvMax.contains(it.key()) ? m_csvMax.value(it.key()) : defMax(it.key());
         out.append(m);
     }
+    return out;
+}
+
+bool SensorCatalog::hasSensorsDb()
+{
+    const QDir dir(QCoreApplication::applicationDirPath());
+    const QStringList names = dir.entryList(QDir::Files);
+    for (const QString &n : names)
+        if (n.compare("Sensors.DB", Qt::CaseInsensitive) == 0) return true;
+    return false;
+}
+
+namespace {
+struct PxField { quint8 type = 0, length = 0; int offset = 0; QString name; };
+struct PxTable {
+    quint16 recordSize = 0, headerSize = 0, firstBlock = 0;
+    quint32 numRecords = 0; int blockSize = 0;
+    QVector<PxField> fields; int gidIdx = -1, nameIdx = -1, unitsIdx = -1;
+};
+quint16 pxLe16(const QByteArray &b, int off)
+{ if (b.size() < off + 2) return 0;
+  return quint16(quint8(b[off])) | (quint16(quint8(b[off + 1])) << 8); }
+quint32 pxLe32(const QByteArray &b, int off)
+{ if (b.size() < off + 4) return 0;
+  return quint32(quint8(b[off])) | (quint32(quint8(b[off + 1])) << 8)
+       | (quint32(quint8(b[off + 2])) << 16) | (quint32(quint8(b[off + 3])) << 24); }
+qint16 pxShort(const QByteArray &raw)
+{ if (raw.size() < 2) return 0;
+  quint16 v = (quint16(quint8(raw[0])) << 8) | quint16(quint8(raw[1]));
+  v ^= 0x8000u; qint16 r; std::memcpy(&r, &v, sizeof(r)); return r; }
+qint32 pxLong(const QByteArray &raw)
+{ if (raw.size() < 4) return 0;
+  quint32 v = (quint32(quint8(raw[0])) << 24) | (quint32(quint8(raw[1])) << 16)
+            | (quint32(quint8(raw[2])) << 8) | quint32(quint8(raw[3]));
+  v ^= 0x80000000u; qint32 r; std::memcpy(&r, &v, sizeof(r)); return r; }
+QString pxDecode(const QByteArray &raw)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    QStringDecoder d("Windows-1251");
+    if (d.isValid()) return d(raw);
+    return QString::fromLatin1(raw);
+#else
+    QTextCodec *c = QTextCodec::codecForName("Windows-1251");
+    return c ? c->toUnicode(raw) : QString::fromLocal8Bit(raw);
+#endif
+}
+QString pxAlpha(const QByteArray &rec, const PxField &f)
+{ QByteArray raw = rec.mid(f.offset, f.length);
+  const int n = raw.indexOf('\0'); if (n >= 0) raw = raw.left(n);
+  return pxDecode(raw).trimmed(); }
+QString pxValue(const QByteArray &rec, const PxField &f)
+{ switch (f.type) {
+  case 0x03: return QString::number(pxShort(rec.mid(f.offset, f.length)));
+  case 0x04: return QString::number(pxLong(rec.mid(f.offset, f.length)));
+  default:   return pxAlpha(rec, f); } }
+bool pxReadSchema(const QByteArray &all, PxTable &t)
+{
+    if (all.size() < 4) return false;
+    t.headerSize = pxLe16(all, 2);
+    if (t.headerSize < 0x80 || all.size() < int(t.headerSize)) return false;
+    t.recordSize = pxLe16(all, 0x00);
+    t.numRecords = pxLe32(all, 0x06);
+    t.firstBlock = pxLe16(all, 0x0E);
+    const int numFields = quint8(all[0x21]);
+    t.blockSize = int(quint8(all[0x05])) * 1024;
+    if (t.recordSize == 0 || numFields == 0 || t.blockSize < 1024) return false;
+    const int fis = 0x78;
+    if (fis + 2 * numFields > int(t.headerSize)) return false;
+    t.fields.resize(numFields);
+    int ro = 0, pos = fis;
+    for (int i = 0; i < numFields; ++i) {
+        t.fields[i].type = quint8(all[pos]); t.fields[i].length = quint8(all[pos + 1]);
+        t.fields[i].offset = ro; ro += t.fields[i].length; pos += 2;
+    }
+    if (ro != int(t.recordSize)) return false;
+    int q = fis + 2 * numFields + (numFields + 1) * 4;
+    if (q >= int(t.headerSize)) return false;
+    while (q < int(t.headerSize) && all[q] != '\0') ++q;
+    ++q;
+    while (q < int(t.headerSize) && all[q] == '\0') ++q;
+    for (int i = 0; i < numFields; ++i) {
+        if (q >= int(t.headerSize)) return false;
+        const int s = q;
+        while (q < int(t.headerSize) && all[q] != '\0') ++q;
+        t.fields[i].name = QString::fromLatin1(all.constData() + s, q - s);
+        ++q;
+    }
+    for (int i = 0; i < t.fields.size(); ++i) {
+        const QString &n = t.fields[i].name;
+        if (n == "GID") t.gidIdx = i;
+        else if (n == "FullName") t.nameIdx = i;
+        else if (n == "Units") t.unitsIdx = i;
+    }
+    return t.gidIdx >= 0 && t.nameIdx >= 0 && t.unitsIdx >= 0;
+}
+} // namespace
+
+QVariantList SensorCatalog::readSensorsDb()
+{
+    QVariantList out;
+    QFile f(QCoreApplication::applicationDirPath() + "/Sensors.DB");
+    if (!f.exists()) f.setFileName(QCoreApplication::applicationDirPath() + "/Sensors.db");
+    if (!f.open(QIODevice::ReadOnly)) { qWarning() << "Sensors.DB: не открылся"; return out; }
+    const QByteArray all = f.readAll(); f.close();
+    PxTable t;
+    if (!pxReadSchema(all, t)) { qWarning() << "Sensors.DB: схема не распознана"; return out; }
+    quint16 blockNo = t.firstBlock ? t.firstBlock : 1;
+    const int maxRec = (t.blockSize - 6) / t.recordSize;
+    quint32 written = 0;
+    while (blockNo != 0 && written < t.numRecords) {
+        const qint64 off = qint64(t.headerSize) + qint64(blockNo - 1) * t.blockSize;
+        if (off + 6 > all.size()) break;
+        const quint16 next = pxLe16(all, int(off));
+        int recs = int(pxLe16(all, int(off) + 4)) / int(t.recordSize);
+        if (recs > maxRec) recs = maxRec;
+        int pos = int(off) + 6;
+        for (int r = 0; r < recs && written < t.numRecords; ++r) {
+            if (pos + int(t.recordSize) > all.size()) { blockNo = 0; break; }
+            const QByteArray rec = all.mid(pos, t.recordSize);
+            pos += int(t.recordSize);
+            const int gid = pxValue(rec, t.fields[t.gidIdx]).toInt();
+            const QString nm = pxValue(rec, t.fields[t.nameIdx]);
+            const QString un = pxValue(rec, t.fields[t.unitsIdx]);
+            if (gid > 0 && !nm.isEmpty()) {
+                QVariantMap m; m["id"] = gid; m["name"] = nm; m["unit"] = un;
+                m["mn"] = 0.0; m["mx"] = 100.0; out.append(m);
+            }
+            ++written;
+        }
+        if (blockNo == next) break;
+        blockNo = next;
+    }
+    qDebug() << "Sensors.DB: записей" << out.size() << "из" << t.numRecords;
     return out;
 }
