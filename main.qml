@@ -7,6 +7,49 @@ import GeoSight 1.0
 
 ApplicationWindow {
     id: root
+    readonly property var win: root
+    property var dbRows: []
+    property var dbChoice: []
+    function importDb() {
+        try {
+            console.log("importDb: hasSensorsDb =", sensorCatalog.hasSensorsDb())
+            if (!sensorCatalog.hasSensorsDb()) { dbNotFoundDialog.open(); return }
+            var db = sensorCatalog.readSensorsDb()
+        console.log("importDb: db.length =", db.length)
+            if (!db.length) { win.toast("Sensors.DB пуст или не распознан"); return }
+            dbRows = db
+            var cur = sensorCatalog.csvSensors()
+        console.log("importDb: cur.length =", cur.length)
+            if (!cur.length) { var ok0 = sensorCatalog.saveCsv(db); console.log("importDb: saveCsv(full) =", ok0);
+            win.toast(ok0 ? "Импортировано " + db.length + " параметров" : "Не удалось записать Sensors.csv"); return }
+            var ids = {}; for (var i = 0; i < cur.length; ++i) ids[cur[i].id] = true
+            var ch = []; for (var j = 0; j < db.length; ++j) ch.push(ids[db[j].id] ? 2 : 1)
+            dbChoice = ch
+            dbReplaceConfirm.open()
+        } catch (e) {
+            win.toast("Ошибка импорта: " + e)
+            console.log("importDb error:", e)
+        }
+    }
+    function applyDbSelection() {
+        var cur = sensorCatalog.csvSensors(); var rows = []
+        for (var i = 0; i < cur.length; ++i) {
+            var s = cur[i]
+            rows.push({ id: s.id, name: s.name, unit: s.unit || "", mn: sensorCatalog.displayMin(s.id), mx: sensorCatalog.displayMax(s.id) })
+        }
+        var byId = {}; for (var k = 0; k < rows.length; ++k) byId[rows[k].id] = rows[k]
+        for (var j = 0; j < dbRows.length; ++j) {
+            var d = dbRows[j]; var ch = dbChoice[j]
+            if (ch === 0) continue
+            if (ch === 2 && byId[d.id]) { var r = byId[d.id]; r.name = d.name; r.unit = d.unit; r.mn = d.mn; r.mx = d.mx }
+            else if (!byId[d.id]) { rows.push(d); byId[d.id] = d }
+        }
+        var okA = sensorCatalog.saveCsv(rows)
+    console.log("applyDbSelection: saveCsv =", okA, "rows =", rows.length)
+        win.toast("Импорт применён: " + rows.length + " параметров")
+        dbSelectDialog.close()
+    }
+
     visible: true
     width: 1600; height: 900
     minimumWidth: 1280
@@ -328,6 +371,8 @@ ApplicationWindow {
             palette.highlight: "#FDF3DC"
             palette.highlightedText: root.ink
             background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
+            MenuItem { text: "Редактор Sensors.csv…"; onTriggered: sensorsDialog.openEditor() }
+            MenuItem { text: "Импорт из Sensors.DB…"; onTriggered: win.importDb() }
             MenuItem { text: "Настройки подключения…"; onTriggered: settingsDialog.open() }
             MenuSeparator { }
             MenuItem {
@@ -1084,6 +1129,143 @@ ApplicationWindow {
         }
     }
 
+    Dialog {
+        id: sensorsDialog
+        title: "Редактор Sensors.csv"
+        modal: true
+        width: 760; height: 560
+        anchors.centerIn: Overlay.overlay
+        property var rows: []
+        function openEditor() {
+            var src = sensorCatalog.csvSensors(); var a = []
+            for (var i = 0; i < src.length; ++i) {
+                var s = src[i]
+                a.push({ id: s.id, name: s.name, unit: s.unit || "",
+                         mn: sensorCatalog.displayMin(s.id), mx: sensorCatalog.displayMax(s.id) })
+            }
+            rows = a; open()
+        }
+        function commit(i, r) { var a = rows; a[i] = r; rows = a }
+        function addRow() {
+            var mx = 0; for (var i = 0; i < rows.length; ++i) mx = Math.max(mx, rows[i].id)
+            rows = rows.concat([{ id: mx + 1, name: "", unit: "", mn: 0, mx: 100 }])
+        }
+        function removeRow(i) { rows = rows.filter(function(_, k) { return k !== i }) }
+        function save() {
+            if (sensorCatalog.saveCsv(rows)) { win.toast("Sensors.csv сохранён"); close() }
+            else win.toast("Не удалось записать Sensors.csv")
+        }
+        contentItem: ColumnLayout {
+            spacing: 8
+            RowLayout {
+                Layout.fillWidth: true
+                Label { text: "Код"; Layout.preferredWidth: 70; font.bold: true }
+                Label { text: "Название"; Layout.fillWidth: true; font.bold: true }
+                Label { text: "Ед."; Layout.preferredWidth: 70; font.bold: true }
+                Label { text: "Мин"; Layout.preferredWidth: 80; font.bold: true }
+                Label { text: "Макс"; Layout.preferredWidth: 80; font.bold: true }
+                Item { Layout.preferredWidth: 34 }
+            }
+            ListView {
+                id: sview
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true
+                model: sensorsDialog.rows
+                ScrollBar.vertical: ScrollBar {}
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    width: sview.width
+                    spacing: 6
+                    TextField { Layout.preferredWidth: 70; text: String(modelData.id)
+                        onEditingFinished: { var r = modelData; r.id = parseInt(text) || r.id; sensorsDialog.commit(index, r) } }
+                    TextField { Layout.fillWidth: true; text: modelData.name
+                        onEditingFinished: { var r = modelData; r.name = text; sensorsDialog.commit(index, r) } }
+                    TextField { Layout.preferredWidth: 70; text: modelData.unit
+                        onEditingFinished: { var r = modelData; r.unit = text; sensorsDialog.commit(index, r) } }
+                    TextField { Layout.preferredWidth: 80; text: String(modelData.mn)
+                        onEditingFinished: { var r = modelData; r.mn = parseFloat(text) || 0; sensorsDialog.commit(index, r) } }
+                    TextField { Layout.preferredWidth: 80; text: String(modelData.mx)
+                        onEditingFinished: { var r = modelData; r.mx = parseFloat(text) || 0; sensorsDialog.commit(index, r) } }
+                    Button { text: "×"; Layout.preferredWidth: 34; onClicked: sensorsDialog.removeRow(index) }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Button { text: "+ параметр"; onClicked: sensorsDialog.addRow() }
+                Item { Layout.fillWidth: true }
+                Button { text: "Отмена"; onClicked: sensorsDialog.close() }
+                Button { text: "Сохранить"; highlighted: true; onClicked: sensorsDialog.save() }
+            }
+        }
+    }
+    Dialog {
+        id: dbReplaceConfirm
+        title: "Импорт Sensors.DB"
+        modal: true; width: 500
+        anchors.centerIn: Overlay.overlay
+        contentItem: Text {
+            width: 460; wrapMode: Text.Wrap; color: win.ink; font.pixelSize: 13
+            text: "В Sensors.csv уже есть параметры (" + sensorCatalog.csvSensors().length + "). Импортировать все параметры из Sensors.DB (" + win.dbRows.length + ") с полной заменой текущих названий?"
+        }
+        footer: DialogButtonBox {
+            Button { text: "Заменить все"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                onClicked: { var okR = sensorCatalog.saveCsv(win.dbRows); console.log("replace-all: saveCsv =", okR);
+                    win.toast(okR ? "Импортировано " + win.dbRows.length : "Не удалось записать Sensors.csv"); dbReplaceConfirm.close() } }
+            Button { text: "Выбрать…"; DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+                onClicked: { dbReplaceConfirm.close(); dbSelectDialog.open() } }
+            Button { text: "Отмена"; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole; onClicked: dbReplaceConfirm.close() }
+        }
+    }
+    Dialog {
+        id: dbSelectDialog
+        title: "Выбор параметров из Sensors.DB"
+        modal: true; width: 780; height: 560
+        anchors.centerIn: Overlay.overlay
+        contentItem: ColumnLayout {
+            spacing: 8
+            ListView {
+                id: dbview
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true; model: win.dbRows
+                ScrollBar.vertical: ScrollBar {}
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    width: dbview.width; spacing: 6
+                    Label { text: String(modelData.id); Layout.preferredWidth: 60; font.family: "Monospace" }
+                    Label { text: modelData.name; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label { text: modelData.unit || ""; Layout.preferredWidth: 60; color: "#8894A0" }
+                    ComboBox {
+                        Layout.preferredWidth: 210
+                        model: ["Не импортировать", "Добавить", "Заменить существующий"]
+                        currentIndex: win.dbChoice[index] !== undefined ? win.dbChoice[index] : 1
+                        onActivated: function(i) { win.dbChoice[index] = i }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                Button { text: "Отмена"; onClicked: dbSelectDialog.close() }
+                Button { text: "Применить"; highlighted: true; onClicked: win.applyDbSelection() }
+            }
+        }
+    }
+    Dialog {
+        id: dbNotFoundDialog
+        title: "Импорт Sensors.DB"
+        modal: true; width: 480
+        anchors.centerIn: Overlay.overlay
+        standardButtons: Dialog.Ok
+        contentItem: Column {
+            spacing: 8
+            Text { width: 440; wrapMode: Text.Wrap; color: win.ink; font.pixelSize: 13
+                  text: "Файл не найден, скопируйте Sensors.DB в папку с программой" }
+            Text { width: 440; wrapMode: Text.WrapAnywhere; color: "#8894A0"
+                  font.pixelSize: 11; font.family: "Monospace"; text: chartManager.appDir() }
+        }
+    }
     SettingsDialog { id: settingsDialog }
     AboutDialog { id: aboutDialog }
     TraceDialog { id: traceDialog }
