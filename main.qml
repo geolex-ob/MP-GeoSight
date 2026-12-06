@@ -912,6 +912,7 @@ ApplicationWindow {
                         logScale: (root.colRev, chartManager.columnLog(colRect.index))
                         sharedMin: (root.colRev, chartManager.columnMin(colRect.index))
                         sharedMax: (root.colRev, chartManager.columnMax(colRect.index))
+                        columnIndex: colRect.index
                         comments: (root.colRev, chartManager.commentsOf(colRect.index))
                         fontPx: Math.max(9, chartManager.headerFontPx - 3)
                         rulerTimes: root.activeRulerTimes

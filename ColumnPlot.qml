@@ -16,6 +16,7 @@ Rectangle {
     border.color: "#999999"
 
     GeoChart {
+        columnIndex: colIndex
         id: geoPlot
         anchors.fill: parent
         anchors.margins: 1
