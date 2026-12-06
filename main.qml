@@ -6,6 +6,13 @@ import Qt.labs.settings 1.0
 import GeoSight 1.0
 
 ApplicationWindow {
+
+    Connections {
+        // comments live refresh
+        target: chartManager
+        function onCommentsChanged(col) { root.colRev = root.colRev + 1 }
+        function onConfigChanged() { root.colRev = root.colRev + 1 }
+    }
     id: root
     readonly property var win: root
     property var dbRows: []

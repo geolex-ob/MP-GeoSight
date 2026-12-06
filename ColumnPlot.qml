@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Layouts 1.15
 import QtQuick.Controls 2.15
 import GeoSight 1.0
 
@@ -15,6 +16,7 @@ Rectangle {
     border.color: "#999999"
 
     GeoChart {
+        id: geoPlot
         anchors.fill: parent
         anchors.margins: 1
         store: dataStore
@@ -26,6 +28,22 @@ Rectangle {
         maxValue: pane.maxV
         windowSeconds: chartManager.timeWindow
     }
+    Connections {
+        // refresh comments on configChanged
+        target: chartManager
+        function onConfigChanged() {
+            geoPlot.comments = chartManager.commentsOf(colIndex)
+            geoPlot.traces = chartManager.tracesOf(colIndex)
+        }
+    }
+
+    Connections {
+        target: geoPlot
+        function onRequestMoveComment(id, t, yFrac) { chartManager.moveComment(colIndex, id, t, yFrac) }
+    }
+
+
+
 
     MouseArea {
         id: hover
@@ -35,7 +53,9 @@ Rectangle {
         onDoubleClicked: chartDialog.openEdit(pane.chartId, pane.sensorId, pane.chartTitle,
                                               pane.chartColor, pane.minV, pane.maxV)
         onClicked: function(m) { if (m.button === Qt.RightButton) menu.popup() }
-    }
+
+
+
 
     Rectangle {
         anchors.top: parent.top; anchors.right: parent.right
@@ -73,4 +93,6 @@ Rectangle {
         y: (parent.height - height) / 2
         onAccepted: chartManager.removeChart(pane.chartId)
     }
+
+
 }
