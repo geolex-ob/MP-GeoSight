@@ -548,6 +548,7 @@ void ChartConfigManager::updateComment(int col, int id, const QString &text)
         c.text = text;
         save();
         emit configChanged();
+    emit commentsChanged(col);
         return;
     }
 }
@@ -560,6 +561,7 @@ void ChartConfigManager::removeComment(int col, int id)
         m_cols[col].comments.removeAt(i);
         save();
         emit configChanged();
+    emit commentsChanged(col);
         return;
     }
 }
@@ -624,7 +626,9 @@ void ChartConfigManager::moveComment(int col, int id, double t, double yFrac)
         if (c.id != id) continue;
         c.t = t;
         c.yFrac = qBound(0.0, yFrac, 1.0);
-        emit configChanged();
+        save();
+    emit configChanged();
+    emit commentsChanged(col);
         return;
     }
 }

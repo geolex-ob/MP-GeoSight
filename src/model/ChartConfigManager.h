@@ -129,6 +129,7 @@ Q_INVOKABLE void updateTrace(int col, int traceId, int sensorId, const QString &
 signals:
     void rulerModeChanged();
     void configChanged();
+    void commentsChanged(int col);
     void viewOffsetChanged();
     void selectedChanged();
 
