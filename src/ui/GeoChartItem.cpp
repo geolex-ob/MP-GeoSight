@@ -1,4 +1,7 @@
 #include "GeoChartItem.h"
+#include <QMouseEvent>
+#include <QEvent>
+#include <QMap>
 
 #include <QPainter>
 #include <QPainterPath>
@@ -290,6 +293,8 @@ double GeoChartItem::sampleAt(int sensor, double t) const
     else { auto prev = it - 1; v = (t - prev->t < it->t - t) ? prev->v : it->v; }
     if (m_log && (!std::isfinite(v) || !(v > 0))) v = kLogZero;
     return v;
+
+
 }
 
 QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
@@ -364,6 +369,24 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
 
                                     QVector<QPair<double, QColor>> curMarks;
                                     p->setClipRect(QRectF(padL, padT, pw, ph));
+                                    if (m_selT1 >= 0 && m_selT2 >= 0) {
+                                        const double ya = padT + (qMin(m_selT1, m_selT2) - tStart) / m_window * ph;
+                                        const double yb = padT + (qMax(m_selT1, m_selT2) - tStart) / m_window * ph;
+                                        const double y1 = qBound(padT, ya, padT + ph);
+                                        const double y2 = qBound(padT, yb, padT + ph);
+                                        if (y2 > y1) {
+                                            p->setPen(Qt::NoPen);
+                                            p->setBrush(QColor(120, 120, 120, 42));
+                                            p->drawRect(QRectF(padL, y1, pw, y2 - y1));
+                                            QPen sp(QColor(110, 110, 110, 160));
+                                            sp.setStyle(Qt::DashLine);
+                                            sp.setWidthF(0.8);
+                                            p->setPen(sp);
+                                            p->setBrush(Qt::NoBrush);
+                                            p->drawLine(QPointF(padL, y1), QPointF(padL + pw, y1));
+                                            p->drawLine(QPointF(padL, y2), QPointF(padL + pw, y2));
+                                        }
+                                    }
                                     for (const QVariant &tv : m_traces) {
                                         const QVariantMap m = tv.toMap();
                                         const int sensor = m.value("sensorId").toInt();
@@ -544,7 +567,69 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                         p->setBrush(Qt::NoBrush);
                                         p->drawText(c.box.adjusted(5, 3, -5, -3), Qt::AlignLeft | Qt::AlignTop, c.text);
                                     }
-                                }
+// ---- selection overlay panel ----
+    if (m_selT1 >= 0 && m_selT2 >= 0 && m_store) {
+        const QVariantList avg = selectionAverages();
+        if (!avg.isEmpty()) {
+            const QFont f = labelFont(m_fontPx);
+            p->setFont(f);
+            const QFontMetrics fm(f);
+            const QString hdr = selectionLabel();
+            struct Row { QString title; QString val; QColor color; };
+            QVector<Row> rows;
+            for (const QVariant &v : avg) {
+                const QVariantMap m = v.toMap();
+                Row r;
+                r.title = m.value("title").toString();
+                r.val = QString::number(m.value("avg").toDouble(), 'f', 4);
+                r.color = QColor(m.value("color").toString());
+                rows.append(r);
+            }
+            const int lh = fm.height() + 2;
+            const int pad = 8;
+            const int okW = 46, okH = lh + 8;
+            int w = fm.horizontalAdvance(hdr) + 2 * pad;
+            for (const Row &r : rows)
+                w = qMax(w, fm.horizontalAdvance(r.title + " = " + r.val) + 2 * pad);
+            w = qMin(w, int(pw) - 8);
+            if (w < 140) w = qMax(int(pw) - 8, 60);
+            const int avail = w - 2 * pad;
+            const int h = lh * (rows.size() + 2) + okH + 8;
+            QRectF box(padL + pw - w - 6, padT + 6, w, h);
+            if (box.left() < padL + 2) box.setLeft(padL + 2);
+            p->setBrush(QColor(242, 242, 242, 247));
+            p->setPen(QPen(QColor(154, 160, 166), 1));
+            p->drawRect(box);
+            qreal y = box.top() + lh;
+            p->setPen(QColor(51, 51, 51));
+            p->drawText(QPointF(box.left() + pad, y), fm.elidedText(hdr, Qt::ElideRight, avail));
+            y += lh;
+            for (int i = 0; i < rows.size(); ++i) {
+                const Row &r = rows[i];
+                const QString valPart = " = " + r.val;
+                const int valW = fm.horizontalAdvance(valPart);
+                QString title = r.title;
+                if (fm.horizontalAdvance(title + valPart) > avail)
+                    title = fm.elidedText(title, Qt::ElideRight, qMax(20, avail - valW));
+                p->setPen(r.color);
+                p->drawText(QPointF(box.left() + pad, y), title + valPart);
+                y += lh;
+            }
+            const QRectF okBox(box.right() - okW - 6, box.bottom() - okH - 6, okW, okH);
+            m_okRect = okBox;
+            p->setBrush(QColor(255, 255, 255));
+            p->setPen(QPen(QColor(120, 126, 132), 1));
+            p->drawRect(okBox);
+            p->setPen(QColor(30, 30, 30));
+            p->drawText(okBox, Qt::AlignCenter, QString::fromUtf8("ОК"));
+            p->setBrush(Qt::NoBrush);
+        } else {
+            m_okRect = QRectF();
+        }
+    } else {
+        m_okRect = QRectF();
+    }
+}
 
                                 void GeoChartItem::addMarkerAt(double x, double y, int preferredSensor)
                                 {
@@ -675,3 +760,166 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                     out.append(qBound(0.0, (x - padL) / pw, 1.0));
                                     return out;
                                 }
+
+void GeoChartItem::beginSelection(double y)
+{
+    if (!m_store) return;
+    const QRectF r = boundingRect();
+    const double padT = 4, padB = 10;
+    const double ph = r.height() - padT - padB;
+    if (ph <= 4) return;
+    const double tEnd = m_store->lastEpoch() - m_offset;
+    const double tStart = tEnd - m_window;
+    const double t = tStart + qBound(0.0, (y - padT) / ph, 1.0) * m_window;
+    m_selT1 = t; m_selT2 = t; m_selecting = true;
+    update();
+}
+
+void GeoChartItem::updateSelection(double y)
+{
+    if (!m_selecting || !m_store) return;
+    const QRectF r = boundingRect();
+    const double padT = 4, padB = 10;
+    const double ph = r.height() - padT - padB;
+    if (ph <= 4) return;
+    const double tEnd = m_store->lastEpoch() - m_offset;
+    const double tStart = tEnd - m_window;
+    m_selT2 = tStart + qBound(0.0, (y - padT) / ph, 1.0) * m_window;
+    update();
+}
+
+void GeoChartItem::endSelection()
+{
+    if (!m_selecting) return;
+    m_selecting = false;
+    if (m_selT1 > m_selT2) std::swap(m_selT1, m_selT2);
+    if (m_selT2 - m_selT1 < 1.0) { m_selT1 = -1; m_selT2 = -1; }
+    ++m_selRev;
+    emit selectionChanged();
+    update();
+}
+
+void GeoChartItem::clearSelection()
+{
+    m_selT1 = -1; m_selT2 = -1; m_selecting = false;
+    ++m_selRev;
+    emit selectionChanged();
+    update();
+}
+
+QString GeoChartItem::selectionLabel() const
+{
+    if (m_selT1 < 0 || m_selT2 < 0) return QString();
+    return utcAt(qMin(m_selT1, m_selT2)).toString("dd.MM hh:mm") + " — " +
+           utcAt(qMax(m_selT1, m_selT2)).toString("dd.MM hh:mm");
+}
+
+QVariantList GeoChartItem::selectionAverages() const
+{
+    QVariantList out;
+    if (m_selT1 < 0 || m_selT2 < 0 || !m_store) return out;
+    const double t1 = qMin(m_selT1, m_selT2), t2 = qMax(m_selT1, m_selT2);
+    for (const QVariant &tv : m_traces) {
+        const QVariantMap m = tv.toMap();
+        const int sensor = m.value("sensorId").toInt();
+        const QVector<Sample> s = m_store->snapshot(uint16_t(sensor));
+        double sum = 0; int n = 0;
+        QMap<QString, QPair<double, int>> days;
+        for (const Sample &sm : s) {
+            if (sm.t < t1) continue;
+            if (sm.t > t2) break;
+            if (!std::isfinite(sm.v)) continue;
+            sum += sm.v; ++n;
+            const QString day = utcAt(sm.t).toString("dd.MM");
+            QPair<double, int> &d = days[day];
+            d.first += sm.v; d.second += 1;
+        }
+        QVariantMap r;
+        r["sensorId"] = sensor;
+        r["title"] = m.value("title").toString();
+        r["color"] = m.value("color").toString();
+        r["count"] = n;
+        r["avg"] = n ? sum / n : 0.0;
+        QVariantList dl;
+        for (auto it = days.begin(); it != days.end(); ++it) {
+            QVariantMap d;
+            d["day"] = it.key();
+            d["count"] = it.value().second;
+            d["avg"] = it.value().second ? it.value().first / it.value().second : 0.0;
+            dl.append(d);
+        }
+        r["days"] = dl;
+        out.append(r);
+    }
+    return out;
+}
+
+void GeoChartItem::componentComplete()
+{
+    QQuickPaintedItem::componentComplete();
+    if (window()) window()->installEventFilter(this);
+}
+
+bool GeoChartItem::eventFilter(QObject *obj, QEvent *ev)
+{
+    if (!window() || obj != window())
+        return QQuickPaintedItem::eventFilter(obj, ev);
+    switch (ev->type()) {
+    case QEvent::MouseButtonPress: {
+        auto *me = static_cast<QMouseEvent *>(ev);
+        {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            const QPointF okLocal = mapFromScene(me->position());
+#else
+            const QPointF okLocal = mapFromScene(me->localPos());
+#endif
+            if (m_selT1 >= 0 && m_okRect.isValid() && m_okRect.contains(okLocal)) {
+                clearSelection();
+                return true;
+            }
+        }
+        if ((me->modifiers() & Qt::ShiftModifier) && me->button() == Qt::RightButton) {
+            clearSelection();
+            return true;
+        }
+
+        if (!(me->modifiers() & Qt::ShiftModifier) || me->button() != Qt::LeftButton) break;
+        if (!isVisible() || !m_store) break;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const QPointF local = mapFromScene(me->position());
+#else
+        const QPointF local = mapFromScene(me->localPos());
+#endif
+        if (!boundingRect().contains(local)) break;
+        beginSelection(local.y());
+        return true;
+    }
+    case QEvent::MouseMove: {
+        if (m_selecting && !(static_cast<const QMouseEvent *>(ev)->buttons() & Qt::LeftButton)) {
+            endSelection();
+            break;
+        }
+        
+        if (!m_selecting) break;
+        auto *me = static_cast<QMouseEvent *>(ev);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const QPointF local = mapFromScene(me->position());
+#else
+        const QPointF local = mapFromScene(me->localPos());
+#endif
+        updateSelection(local.y());
+        return true;
+    }
+    case QEvent::MouseButtonRelease: {
+        if (!m_selecting) break;
+        endSelection();
+        return true;
+    }
+    case QEvent::WindowDeactivate:
+    case QEvent::Leave:
+        if (m_selecting) { endSelection(); return true; }
+        break;
+    default: break;
+    }
+    return QQuickPaintedItem::eventFilter(obj, ev);
+}

@@ -45,6 +45,25 @@ public:
     void paint(QPainter *p) override;
 
     DataStore *store() const { return m_store; }
+    Q_PROPERTY(int selectionRevision READ selectionRevision NOTIFY selectionChanged)
+    Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
+    int selectionRevision() const { return m_selRev; }
+    bool hasSelection() const { return m_selT1 >= 0 && m_selT2 >= 0; }
+    Q_INVOKABLE void beginSelection(double y);
+    Q_INVOKABLE void updateSelection(double y);
+    Q_INVOKABLE void endSelection();
+    Q_INVOKABLE void clearSelection();
+    Q_INVOKABLE QVariantList selectionAverages() const;
+    Q_INVOKABLE QString selectionLabel() const;
+    int m_selRev = 0;
+    double m_selT1 = -1, m_selT2 = -1;
+    bool m_selecting = false;
+    QRectF m_okRect;
+    int m_dragComment = -1;
+protected:
+    void componentComplete() override;
+    bool eventFilter(QObject *obj, QEvent *ev) override;
+public:
     void setStore(DataStore *s);
 
     QVariantList traces() const { return m_traces; }
@@ -90,6 +109,8 @@ public:
     Q_INVOKABLE QVariantList commentCoords(double x, double y) const;
 
 signals:
+    void selectionChanged();
+    void requestMoveComment(int id, double t, double yFrac);
     void storeChanged();
     void paramsChanged();
 
