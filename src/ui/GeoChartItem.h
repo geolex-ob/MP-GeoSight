@@ -45,10 +45,11 @@ public:
     void paint(QPainter *p) override;
 
     DataStore *store() const { return m_store; }
+    Q_PROPERTY(int columnIndex READ columnIndex WRITE setColumnIndex)
     Q_PROPERTY(int selectionRevision READ selectionRevision NOTIFY selectionChanged)
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
-    int selectionRevision() const { return m_selRev; }
-    bool hasSelection() const { return m_selT1 >= 0 && m_selT2 >= 0; }
+    int selectionRevision() const { return s_selRev; }
+    bool hasSelection() const { return s_selT1 >= 0 && s_selT2 >= 0; }
     Q_INVOKABLE void beginSelection(double y);
     Q_INVOKABLE void updateSelection(double y);
     Q_INVOKABLE void endSelection();
@@ -58,6 +59,17 @@ public:
     int m_selRev = 0;
     double m_selT1 = -1, m_selT2 = -1;
     bool m_selecting = false;
+    int m_columnIndex = 0;
+    bool m_hasColIndex = false;
+    int columnIndex() const { return m_columnIndex; }
+    void setColumnIndex(int v);
+    ~GeoChartItem() override;
+    static double s_selT1, s_selT2;
+    static int s_selRev, s_selSrc;
+    static QVector<GeoChartItem *> s_all;
+    static int selColCount();
+    static void selRefresh();
+    static int selTargetCol();
     QRectF m_okRect;
     int m_dragComment = -1;
 protected:

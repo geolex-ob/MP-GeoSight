@@ -20,6 +20,11 @@
 #include <cmath>
 #include <algorithm>
 
+double GeoChartItem::s_selT1 = -1;
+double GeoChartItem::s_selT2 = -1;
+int GeoChartItem::s_selRev = 0;
+int GeoChartItem::s_selSrc = -1;
+QVector<GeoChartItem *> GeoChartItem::s_all;
 static constexpr double kLogZero = 1e-7;
 static constexpr double kRulerHitPx = 8.0;
 
@@ -122,6 +127,7 @@ GeoChartItem::GeoChartItem(QQuickItem *parent) : QQuickPaintedItem(parent)
 {
     setRenderTarget(QQuickPaintedItem::Image);
     setOpaquePainting(true);
+    s_all.append(this);
 }
 
 void GeoChartItem::syncTextureSize()
@@ -369,9 +375,9 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
 
                                     QVector<QPair<double, QColor>> curMarks;
                                     p->setClipRect(QRectF(padL, padT, pw, ph));
-                                    if (m_selT1 >= 0 && m_selT2 >= 0) {
-                                        const double ya = padT + (qMin(m_selT1, m_selT2) - tStart) / m_window * ph;
-                                        const double yb = padT + (qMax(m_selT1, m_selT2) - tStart) / m_window * ph;
+                                    if (s_selT1 >= 0 && s_selT2 >= 0 && m_hasColIndex && m_columnIndex == s_selSrc) {
+                                        const double ya = padT + (qMin(s_selT1, s_selT2) - tStart) / m_window * ph;
+                                        const double yb = padT + (qMax(s_selT1, s_selT2) - tStart) / m_window * ph;
                                         const double y1 = qBound(padT, ya, padT + ph);
                                         const double y2 = qBound(padT, yb, padT + ph);
                                         if (y2 > y1) {
@@ -568,7 +574,8 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                         p->drawText(c.box.adjusted(5, 3, -5, -3), Qt::AlignLeft | Qt::AlignTop, c.text);
                                     }
 // ---- selection overlay panel ----
-    if (m_selT1 >= 0 && m_selT2 >= 0 && m_store) {
+    if (s_selT1 >= 0 && s_selT2 >= 0 && m_store && m_hasColIndex &&
+            m_columnIndex == selTargetCol()) {
         const QVariantList avg = selectionAverages();
         if (!avg.isEmpty()) {
             const QFont f = labelFont(m_fontPx);
@@ -581,7 +588,8 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                 const QVariantMap m = v.toMap();
                 Row r;
                 r.title = m.value("title").toString();
-                r.val = QString::number(m.value("avg").toDouble(), 'f', 4);
+                r.val = QString::number(m.value("avg").toDouble(), 'f', 4) +
+                        " (max - " + QString::number(m.value("max").toDouble(), 'f', 4) + ")";
                 r.color = QColor(m.value("color").toString());
                 rows.append(r);
             }
@@ -771,8 +779,8 @@ void GeoChartItem::beginSelection(double y)
     const double tEnd = m_store->lastEpoch() - m_offset;
     const double tStart = tEnd - m_window;
     const double t = tStart + qBound(0.0, (y - padT) / ph, 1.0) * m_window;
-    m_selT1 = t; m_selT2 = t; m_selecting = true;
-    update();
+    s_selT1 = t; s_selT2 = t; s_selSrc = m_columnIndex; m_selecting = true;
+    selRefresh();
 }
 
 void GeoChartItem::updateSelection(double y)
@@ -784,55 +792,53 @@ void GeoChartItem::updateSelection(double y)
     if (ph <= 4) return;
     const double tEnd = m_store->lastEpoch() - m_offset;
     const double tStart = tEnd - m_window;
-    m_selT2 = tStart + qBound(0.0, (y - padT) / ph, 1.0) * m_window;
-    update();
+    s_selT2 = tStart + qBound(0.0, (y - padT) / ph, 1.0) * m_window;
+    selRefresh();
 }
 
 void GeoChartItem::endSelection()
 {
     if (!m_selecting) return;
     m_selecting = false;
-    if (m_selT1 > m_selT2) std::swap(m_selT1, m_selT2);
-    if (m_selT2 - m_selT1 < 1.0) { m_selT1 = -1; m_selT2 = -1; }
-    ++m_selRev;
+    if (s_selT1 > s_selT2) std::swap(s_selT1, s_selT2);
+    if (s_selT2 - s_selT1 < 1.0) { s_selT1 = -1; s_selT2 = -1; s_selSrc = -1; }
+    ++s_selRev;
     emit selectionChanged();
     update();
 }
 
 void GeoChartItem::clearSelection()
 {
-    m_selT1 = -1; m_selT2 = -1; m_selecting = false;
-    ++m_selRev;
+    s_selT1 = -1; s_selT2 = -1; s_selSrc = -1; m_selecting = false;
+    ++s_selRev;
     emit selectionChanged();
     update();
 }
 
 QString GeoChartItem::selectionLabel() const
 {
-    if (m_selT1 < 0 || m_selT2 < 0) return QString();
-    return utcAt(qMin(m_selT1, m_selT2)).toString("dd.MM hh:mm") + " — " +
-           utcAt(qMax(m_selT1, m_selT2)).toString("dd.MM hh:mm");
+    if (s_selT1 < 0 || s_selT2 < 0) return QString();
+    return utcAt(qMin(s_selT1, s_selT2)).toString("dd.MM hh:mm") + " — " +
+           utcAt(qMax(s_selT1, s_selT2)).toString("dd.MM hh:mm");
 }
 
-QVariantList GeoChartItem::selectionAverages() const
+static QVariantList avgForTraces(DataStore *st, const QVariantList &traces,
+                              double t1, double t2)
 {
     QVariantList out;
-    if (m_selT1 < 0 || m_selT2 < 0 || !m_store) return out;
-    const double t1 = qMin(m_selT1, m_selT2), t2 = qMax(m_selT1, m_selT2);
-    for (const QVariant &tv : m_traces) {
+    if (!st || t1 < 0 || t2 < 0) return out;
+    for (const QVariant &tv : traces) {
         const QVariantMap m = tv.toMap();
         const int sensor = m.value("sensorId").toInt();
-        const QVector<Sample> s = m_store->snapshot(uint16_t(sensor));
+        const QVector<Sample> s = st->snapshot(uint16_t(sensor));
         double sum = 0; int n = 0;
-        QMap<QString, QPair<double, int>> days;
+        double mx = -std::numeric_limits<double>::infinity();
         for (const Sample &sm : s) {
             if (sm.t < t1) continue;
             if (sm.t > t2) break;
             if (!std::isfinite(sm.v)) continue;
             sum += sm.v; ++n;
-            const QString day = utcAt(sm.t).toString("dd.MM");
-            QPair<double, int> &d = days[day];
-            d.first += sm.v; d.second += 1;
+            mx = qMax(mx, sm.v);
         }
         QVariantMap r;
         r["sensorId"] = sensor;
@@ -840,19 +846,20 @@ QVariantList GeoChartItem::selectionAverages() const
         r["color"] = m.value("color").toString();
         r["count"] = n;
         r["avg"] = n ? sum / n : 0.0;
-        QVariantList dl;
-        for (auto it = days.begin(); it != days.end(); ++it) {
-            QVariantMap d;
-            d["day"] = it.key();
-            d["count"] = it.value().second;
-            d["avg"] = it.value().second ? it.value().first / it.value().second : 0.0;
-            dl.append(d);
-        }
-        r["days"] = dl;
+        r["max"] = n ? mx : 0.0;
         out.append(r);
     }
     return out;
 }
+
+QVariantList GeoChartItem::selectionAverages() const
+{
+    const QVariantList *tr = &m_traces;
+    for (GeoChartItem *it : qAsConst(s_all))
+        if (it->m_hasColIndex && it->m_columnIndex == s_selSrc) { tr = &it->m_traces; break; }
+    return avgForTraces(m_store, *tr, s_selT1, s_selT2);
+}
+
 
 void GeoChartItem::componentComplete()
 {
@@ -873,7 +880,7 @@ bool GeoChartItem::eventFilter(QObject *obj, QEvent *ev)
 #else
             const QPointF okLocal = mapFromScene(me->localPos());
 #endif
-            if (m_selT1 >= 0 && m_okRect.isValid() && m_okRect.contains(okLocal)) {
+            if (s_selT1 >= 0 && m_okRect.isValid() && m_okRect.contains(okLocal)) {
                 clearSelection();
                 return true;
             }
@@ -922,4 +929,25 @@ bool GeoChartItem::eventFilter(QObject *obj, QEvent *ev)
     default: break;
     }
     return QQuickPaintedItem::eventFilter(obj, ev);
+}
+
+GeoChartItem::~GeoChartItem() { s_all.removeAll(this); }
+void GeoChartItem::setColumnIndex(int v) { m_columnIndex = v; m_hasColIndex = true; update(); }
+int GeoChartItem::selColCount()
+{ int n = 0; for (GeoChartItem *it : qAsConst(s_all)) if (it->m_hasColIndex) ++n; return n; }
+void GeoChartItem::selRefresh()
+{ for (GeoChartItem *it : qAsConst(s_all)) it->update(); }
+
+static GeoChartItem *findColItem(int idx)
+{
+    for (GeoChartItem *it : qAsConst(GeoChartItem::s_all))
+        if (it->m_hasColIndex && it->m_columnIndex == idx) return it;
+    return nullptr;
+}
+int GeoChartItem::selTargetCol()
+{
+    if (s_selSrc < 0) return -1;
+    if (findColItem(s_selSrc + 1)) return s_selSrc + 1;
+    if (findColItem(s_selSrc - 1)) return s_selSrc - 1;
+    return s_selSrc;
 }
