@@ -582,27 +582,52 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
             p->setFont(f);
             const QFontMetrics fm(f);
             const QString hdr = selectionLabel();
-            struct Row { QString title; QString val; QColor color; };
+            struct Row {
+                QString title; QString avgV; QString maxV; QString minV;
+                bool hasNoZero; QString noZeroV;
+                QColor color;
+            };
             QVector<Row> rows;
             for (const QVariant &v : avg) {
                 const QVariantMap m = v.toMap();
                 Row r;
                 r.title = m.value("title").toString();
-                r.val = QString::number(m.value("avg").toDouble(), 'f', 4) +
-                        " (max - " + QString::number(m.value("max").toDouble(), 'f', 4) + ")";
+                r.avgV  = QString::number(m.value("avg").toDouble(), 'f', 4);
+                r.maxV  = QString::number(m.value("max").toDouble(), 'f', 4);
+                r.minV  = QString::number(m.value("min").toDouble(), 'f', 4);
                 r.color = QColor(m.value("color").toString());
+                if (m.contains("avgNoZero")) {
+                    r.hasNoZero = true;
+                    r.noZeroV = QString::number(m.value("avgNoZero").toDouble(), 'f', 4);
+                } else {
+                    r.hasNoZero = false;
+                }
                 rows.append(r);
             }
             const int lh = fm.height() + 2;
             const int pad = 8;
             const int okW = 46, okH = lh + 8;
             int w = fm.horizontalAdvance(hdr) + 2 * pad;
-            for (const Row &r : rows)
-                w = qMax(w, fm.horizontalAdvance(r.title + " = " + r.val) + 2 * pad);
+            for (const Row &r : rows) {
+                const QString oneLine = r.title + " = " + r.avgV +
+                                        " (max - " + r.maxV + ", min - " + r.minV + ")";
+                w = qMax(w, fm.horizontalAdvance(oneLine) + 2 * pad);
+                if (r.hasNoZero) {
+                    const QString nzLine = "(среднее без \"0\" - " + r.noZeroV + ")";
+                    w = qMax(w, fm.horizontalAdvance(nzLine) + 2 * pad);
+                }
+            }
             w = qMin(w, int(pw) - 8);
             if (w < 140) w = qMax(int(pw) - 8, 60);
             const int avail = w - 2 * pad;
-            const int h = lh * (rows.size() + 2) + okH + 8;
+            int totalLines = 1;
+            for (const Row &r : rows) {
+                const QString oneLine = r.title + " = " + r.avgV +
+                                        " (max - " + r.maxV + ", min - " + r.minV + ")";
+                totalLines += (fm.horizontalAdvance(oneLine) <= avail) ? 1 : 2;
+                if (r.hasNoZero) totalLines += 1;
+            }
+            const int h = lh * totalLines + okH + 8;
             QRectF box(padL + pw - w - 6, padT + 6, w, h);
             if (box.left() < padL + 2) box.setLeft(padL + 2);
             p->setBrush(QColor(242, 242, 242, 247));
@@ -614,14 +639,31 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
             y += lh;
             for (int i = 0; i < rows.size(); ++i) {
                 const Row &r = rows[i];
-                const QString valPart = " = " + r.val;
-                const int valW = fm.horizontalAdvance(valPart);
-                QString title = r.title;
-                if (fm.horizontalAdvance(title + valPart) > avail)
-                    title = fm.elidedText(title, Qt::ElideRight, qMax(20, avail - valW));
-                p->setPen(r.color);
-                p->drawText(QPointF(box.left() + pad, y), title + valPart);
-                y += lh;
+                const QString valPart  = " = " + r.avgV + " (max - " + r.maxV + ")";
+                const QString minPart  = "(min - " + r.minV + ")";
+                const QString fullLine = r.title + valPart + ", " + minPart;
+                if (fm.horizontalAdvance(fullLine) <= avail) {
+                    p->setPen(r.color);
+                    p->drawText(QPointF(box.left() + pad, y), fullLine);
+                    y += lh;
+                } else {
+                    QString title = r.title;
+                    const int valW = fm.horizontalAdvance(valPart);
+                    if (fm.horizontalAdvance(title + valPart) > avail)
+                        title = fm.elidedText(title, Qt::ElideRight, qMax(20, avail - valW));
+                    p->setPen(r.color);
+                    p->drawText(QPointF(box.left() + pad, y), title + valPart);
+                    y += lh;
+                    p->setPen(r.color);
+                    p->drawText(QPointF(box.left() + pad + 10, y), minPart);
+                    y += lh;
+                }
+                if (r.hasNoZero) {
+                    const QString nzLine = "(среднее без \"0\" - " + r.noZeroV + ")";
+                    p->setPen(r.color);
+                    p->drawText(QPointF(box.left() + pad + 10, y), nzLine);
+                    y += lh;
+                }
             }
             const QRectF okBox(box.right() - okW - 6, box.bottom() - okH - 6, okW, okH);
             m_okRect = okBox;
@@ -833,12 +875,17 @@ static QVariantList avgForTraces(DataStore *st, const QVariantList &traces,
         const QVector<Sample> s = st->snapshot(uint16_t(sensor));
         double sum = 0; int n = 0;
         double mx = -std::numeric_limits<double>::infinity();
+        double mn = std::numeric_limits<double>::infinity();
+        const bool isGas = (sensor >= 1600 && sensor <= 1756);
+        double sumNz = 0; int nNz = 0;
         for (const Sample &sm : s) {
             if (sm.t < t1) continue;
             if (sm.t > t2) break;
             if (!std::isfinite(sm.v)) continue;
             sum += sm.v; ++n;
             mx = qMax(mx, sm.v);
+            mn = qMin(mn, sm.v);
+            if (isGas && sm.v > 0.0) { sumNz += sm.v; ++nNz; }
         }
         QVariantMap r;
         r["sensorId"] = sensor;
@@ -847,6 +894,8 @@ static QVariantList avgForTraces(DataStore *st, const QVariantList &traces,
         r["count"] = n;
         r["avg"] = n ? sum / n : 0.0;
         r["max"] = n ? mx : 0.0;
+        r["min"] = n ? mn : 0.0;
+        if (isGas && nNz > 0) r["avgNoZero"] = sumNz / nNz;
         out.append(r);
     }
     return out;
@@ -855,7 +904,7 @@ static QVariantList avgForTraces(DataStore *st, const QVariantList &traces,
 QVariantList GeoChartItem::selectionAverages() const
 {
     const QVariantList *tr = &m_traces;
-    for (GeoChartItem *it : qAsConst(s_all))
+    for (GeoChartItem *it : std::as_const(s_all))
         if (it->m_hasColIndex && it->m_columnIndex == s_selSrc) { tr = &it->m_traces; break; }
     return avgForTraces(m_store, *tr, s_selT1, s_selT2);
 }
@@ -934,13 +983,13 @@ bool GeoChartItem::eventFilter(QObject *obj, QEvent *ev)
 GeoChartItem::~GeoChartItem() { s_all.removeAll(this); }
 void GeoChartItem::setColumnIndex(int v) { m_columnIndex = v; m_hasColIndex = true; update(); }
 int GeoChartItem::selColCount()
-{ int n = 0; for (GeoChartItem *it : qAsConst(s_all)) if (it->m_hasColIndex) ++n; return n; }
+{ int n = 0; for (GeoChartItem *it : std::as_const(s_all)) if (it->m_hasColIndex) ++n; return n; }
 void GeoChartItem::selRefresh()
-{ for (GeoChartItem *it : qAsConst(s_all)) it->update(); }
+{ for (GeoChartItem *it : std::as_const(s_all)) it->update(); }
 
 static GeoChartItem *findColItem(int idx)
 {
-    for (GeoChartItem *it : qAsConst(GeoChartItem::s_all))
+    for (GeoChartItem *it : std::as_const(GeoChartItem::s_all))
         if (it->m_hasColIndex && it->m_columnIndex == idx) return it;
     return nullptr;
 }
