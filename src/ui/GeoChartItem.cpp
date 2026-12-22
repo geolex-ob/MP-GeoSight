@@ -402,7 +402,21 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                         auto X = [&](double v) { return xOf(v, lo, hi, padL, pw); };
 
                                         const QVector<Sample> s = m_store->snapshot(uint16_t(sensor));
-                                        if (s.isEmpty()) continue;
+                                        if (s.isEmpty()) {
+                                            if (m_log) {
+                                                double lw0 = m.value("lineWidth").toDouble();
+                                                if (!std::isfinite(lw0) || lw0 < 0.2) lw0 = 1.2;
+                                                if (lw0 > 8) lw0 = 8;
+                                                QPen zl(color); zl.setWidthF(lw0);
+                                                const int ls0 = m.value("lineStyle").toInt();
+                                                zl.setStyle(ls0 == 1 ? Qt::DashLine : (ls0 == 2 ? Qt::DashDotLine : Qt::SolidLine));
+                                                p->setPen(zl);
+                                                const double zx = qBound(padL, xOf(kLogZero, lo, hi, padL, pw), padL + pw);
+                                                p->drawLine(QPointF(zx, padT), QPointF(zx, padT + ph));
+                                                p->setPen(grid);
+                                            }
+                                            continue;
+                                        }
 
                                         int first = s.size() - 1;
                                         while (first > 0 && s[first - 1].t >= tStart) --first;
@@ -448,8 +462,8 @@ QRectF GeoChartItem::commentBox(const QVariantMap &cm, double padL, double padT,
                                             const double nextT = njG < tmsG.size() ? tmsG[njG] : inf;
                                             double v1, v2;
                                             if (bHas[b]) { v1 = bMin[b]; v2 = bMax[b]; cvG = bMax[b]; ctG = tb; }
-                                            else if (!std::isfinite(cvG)) { started = false; continue; }
-                                            else if (nextT - ctG > gapG) { v1 = v2 = zvG; }
+                                            else if (!std::isfinite(cvG)) { if (m_log) { v1 = v2 = zvG; } else { started = false; continue; } }
+                                            else if ((!m_log || std::isfinite(nextT)) && nextT - ctG > gapG) { v1 = v2 = zvG; }
                                             else if (tb <= ltG) { v1 = v2 = cvG; }
                                             else if ((tb - ctG) <= m_store->staleSec()) { v1 = v2 = cvG; }
                                             else { v1 = v2 = zvG; }
