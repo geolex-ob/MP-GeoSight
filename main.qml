@@ -385,11 +385,6 @@ ApplicationWindow {
             MenuItem { text: "Импорт из Sensors.DB…"; onTriggered: win.importDb() }
             MenuItem { text: "Настройки подключения…"; onTriggered: settingsDialog.open() }
             MenuSeparator { }
-            MenuItem {
-                text: "Сохранить настройки колонок"
-                onTriggered: { chartManager.saveNow(); root.toast("Настройки колонок сохранены в charts.json") }
-            }
-            MenuItem { text: "Сбросить настройки колонок…"; onTriggered: resetConfirm.open() }
             Menu {
                 width: 300
                 title: "Профили (.cfg)"
@@ -397,14 +392,14 @@ ApplicationWindow {
                 palette.window: "#FFFFFF"
                 palette.highlight: "#FDF3DC"
                 background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
-                MenuItem { text: "Сохранить как .cfg…"; onTriggered: cfgSave.open() }
-                MenuItem { text: "Загрузить .cfg…"; onTriggered: cfgOpen.open() }
+                MenuItem { text: "Сохранить профиль…"; onTriggered: libSave.open() }
+                MenuItem { text: "Путь к профилям"; onTriggered: pathLoad.open() }
                 MenuSeparator { }
-                MenuItem { text: "Сохранить текущий в библиотеку…"; onTriggered: libSave.open() }
                 Menu {
                     width: 300
                     id: libMenu
-                    title: "Библиотека профилей колонок"
+                    title: "Загрузить профиль колонок"
+                    onAboutToShow: root.profilesRev++
                     palette.text: root.ink
                     palette.highlight: "#FDF3DC"
                     background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
@@ -423,9 +418,8 @@ ApplicationWindow {
                         onObjectAdded: libMenu.insertItem(index, object)
                         onObjectRemoved: libMenu.removeItem(object)
                     }
-                    MenuItem { text: "(библиотека пуста)"; enabled: false; visible: chartManager.profileNames().length === 0 }
+                    MenuItem { text: "(нет сохранённых профилей)"; enabled: false; visible: chartManager.profileNames().length === 0 }
                 }
-                MenuItem { text: "Обновить список"; onTriggered: root.profilesRev++ }
             }
             MenuSeparator { }
             MenuItem {
@@ -1381,36 +1375,15 @@ ApplicationWindow {
                 }
     }
 
-    CfgDialog {
-        id: cfgSave
-        mode: "save"
-        onChosen: function(p) {
-            if (chartManager.exportToFile(p)) {
-                var base = p.substring(p.lastIndexOf("/") + 1)
-                chartManager.saveToLibrary(base)
-                root.profilesRev++
-                root.toast("Профиль сохранён: " + base + " (также в библиотеке)")
-            } else root.toast("Ошибка: " + chartManager.lastError())
-        }
-    }
-    CfgDialog {
-        id: cfgOpen
-        mode: "open"
-        onChosen: function(p) {
-            if (chartManager.importFromFile(p)) {
-                root.profilesRev++
-                root.colRev++
-                root.toast("Профиль применён: " + p)
-            } else root.toast("Ошибка: " + chartManager.lastError())
-        }
-    }
+
+
 
     Dialog {
         id: libSave
-        title: "Сохранить в библиотеку профилей"
+        title: "Сохранить профиль (.cfg)"
         modal: true; width: 440
         anchors.centerIn: Overlay.overlay
-        onAboutToShow: libName.text = "profile.cfg"
+        onAboutToShow: libName.text = "profile-" + Qt.formatDateTime(new Date(), "yyyyMMdd-hhmm") + ".cfg"
         header: Rectangle { implicitHeight: 42; color: root.ink; radius: 8
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
             Text { anchors.centerIn: parent; text: libSave.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
@@ -1418,16 +1391,20 @@ ApplicationWindow {
             contentItem: ColumnLayout {
                 spacing: 10
                 Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#33424F"; font.pixelSize: 13
-                    text: "Имя профиля (файл .cfg в папке profiles рядом с программой):" }
+                    text: "Имя профиля:" }
+                Label { Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: "#6B7A88"; font.pixelSize: 11
+                    font.family: "Monospace"; text: "Папка: " + chartManager.appDir() + "/profiles" }
                     TextField { id: libName; Layout.fillWidth: true; font.pixelSize: 14; font.family: "Monospace"; color: root.ink
                         background: Rectangle { radius: 6; color: libName.activeFocus ? "#FDF8EC" : "#FFFFFF"; border.color: libName.activeFocus ? root.accent : root.line } }
                         Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#6B7A88"; font.pixelSize: 11
-                            text: "Файлы .cfg можно копировать на другие ПК и применять через «Загрузить .cfg…» или из библиотеки." }
+                            text: "Файлы .cfg можно копировать на другие ПК и применять через «Путь к профилям» или через «Загрузить профиль колонок»." }
             }
             footer: DialogButtonBox {
                 Button { text: "Сохранить"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
                     onClicked: {
-                        if (chartManager.saveToLibrary(libName.text)) { root.profilesRev++; root.toast("Профиль сохранён в библиотеку"); libSave.close() }
+                        var nm = libName.text.trim()
+                        if (nm === "") { root.toast("Введите имя профиля"); return }
+                        if (chartManager.saveToLibrary(nm)) { root.profilesRev++; root.toast("Профиль сохранён: " + nm); libSave.close() }
                         else root.toast("Ошибка: " + chartManager.lastError())
                     } }
                     Button { text: "Отмена"; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
@@ -1506,20 +1483,33 @@ ApplicationWindow {
     }
 
     Dialog {
-        id: resetConfirm
-        title: "Сброс настроек отображения"
-        modal: true; width: 430
+        id: pathLoad
+        title: "Путь к профилям"
+        modal: true; width: 560
         anchors.centerIn: Overlay.overlay
+        onAboutToShow: loadPath.text = chartManager.appDir() + "/profiles/"
         header: Rectangle { implicitHeight: 42; color: root.ink; radius: 8
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
-            Text { anchors.centerIn: parent; text: resetConfirm.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
-            background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 8 }
-            contentItem: Label { wrapMode: Text.Wrap; color: "#33424F"; font.pixelSize: 13
-                text: "Колонки, параметры, цвета и диапазоны будут заменены стандартным набором. Продолжить?" }
-                footer: DialogButtonBox {
-                    Button { text: "Сбросить"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
-                        onClicked: { chartManager.resetToDefaults(); root.colRev++; root.toast("Настройки отображения сброшены к стандартным"); resetConfirm.close() } }
-                        Button { text: "Отмена"; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
-                }
+            Text { anchors.centerIn: parent; text: pathLoad.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
+        background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 8 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#33424F"; font.pixelSize: 13
+                text: "Полный путь к файлу .cfg:" }
+            TextField { id: loadPath; Layout.fillWidth: true; font.pixelSize: 13; font.family: "Monospace"; color: root.ink
+                background: Rectangle { radius: 6; color: loadPath.activeFocus ? "#FDF8EC" : "#FFFFFF"; border.color: loadPath.activeFocus ? root.accent : root.line } }
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#6B7A88"; font.pixelSize: 11
+                text: "Профили из папки profiles также доступны в меню «Профили → Загрузить профиль колонок»." }
+        }
+        footer: DialogButtonBox {
+            Button { text: "Применить"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                onClicked: {
+                    var pp = loadPath.text.trim()
+                    if (pp === "") { root.toast("Укажите путь к файлу"); return }
+                    if (chartManager.importFromFile(pp)) { root.profilesRev++; root.colRev++; root.toast("Профиль применён: " + pp); pathLoad.close() }
+                    else root.toast("Ошибка: " + chartManager.lastError())
+                } }
+            Button { text: "Отмена"; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
+        }
     }
 }
