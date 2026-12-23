@@ -7,6 +7,15 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <cmath>
+#include <QUrl>
+#include <QFileInfo>
+
+static QString localPath(const QString &p)
+{
+    if (p.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
+        return QUrl(p).toLocalFile();
+    return p;
+}
 
 ChartConfigManager::ChartConfigManager(QObject *parent) : QAbstractListModel(parent)
 {
@@ -409,8 +418,10 @@ QString ChartConfigManager::appDir() const { return QCoreApplication::applicatio
 QString ChartConfigManager::homeDir() const { return QDir::homePath(); }
 QString ChartConfigManager::libraryDir() const { return appDir() + "/profiles"; }
 
-bool ChartConfigManager::exportToFile(const QString &path)
+bool ChartConfigManager::exportToFile(const QString &pathRaw)
 {
+    const QString path = localPath(pathRaw);
+    QDir().mkpath(QFileInfo(path).absolutePath());
     m_lastError.clear();
     save();
     QFile::remove(path);
@@ -421,8 +432,9 @@ bool ChartConfigManager::exportToFile(const QString &path)
     return true;
 }
 
-bool ChartConfigManager::importFromFile(const QString &path)
+bool ChartConfigManager::importFromFile(const QString &pathRaw)
 {
+    const QString path = localPath(pathRaw);
     m_lastError.clear();
     QFile f(path);
     if (!f.exists()) { m_lastError = "файл не найден"; return false; }
@@ -467,8 +479,9 @@ bool ChartConfigManager::saveToLibrary(const QString &name)
     return exportToFile(libraryDir() + "/" + n);
 }
 
-bool ChartConfigManager::deleteFile(const QString &path)
+bool ChartConfigManager::deleteFile(const QString &pathRaw)
 {
+    const QString path = localPath(pathRaw);
     m_lastError.clear();
     if (QFile::remove(path)) return true;
     m_lastError = "не удалось удалить файл";
