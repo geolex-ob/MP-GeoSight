@@ -11,6 +11,9 @@ ApplicationWindow {
         // comments live refresh
         target: chartManager
         function onCommentsChanged(col) { root.colRev = root.colRev + 1 }
+        function onTraceEdited(sensorId, title, mn, mx) {
+            if (!root.csvSyncBusy) sensorCatalog.syncSensor(sensorId, title, mn, mx)
+        }
         function onConfigChanged() { root.colRev = root.colRev + 1 }
     }
     id: root
@@ -81,6 +84,7 @@ ApplicationWindow {
     property int tick: 0
     property int profilesRev: 0
     property int colRev: 0
+    property bool csvSyncBusy: false
     property int infosRev: 0
     property int commentCol: -1
     property int dragCol: -1
@@ -235,6 +239,7 @@ ApplicationWindow {
     }
     function applyCsvNames(notify) {
         var n = 0
+        root.csvSyncBusy = true
         for (var c = 0; c < chartManager.rowCount(); ++c) {
             var ts = chartManager.tracesOf(c)
             for (var i = 0; i < ts.length; ++i) {
@@ -246,6 +251,7 @@ ApplicationWindow {
                 }
             }
         }
+        root.csvSyncBusy = false
         if (notify) root.toast("Названия обновлены из Sensors.csv: " + n)
             return n
     }
