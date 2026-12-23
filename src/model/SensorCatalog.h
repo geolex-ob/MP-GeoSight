@@ -11,6 +11,7 @@ public:
     bool loadCsv(const QString &path);
     Q_INVOKABLE QVariantList readSensorsDb();
     Q_INVOKABLE bool hasSensorsDb();
+    Q_INVOKABLE bool syncSensor(int id, const QString &name, double mn, double mx);
     Q_INVOKABLE bool saveCsv(const QVariantList &rows);
     Q_INVOKABLE bool reloadCsv();
     Q_INVOKABLE bool hasCsv() const { return m_hasCsv; }

@@ -439,3 +439,32 @@ QVariantList SensorCatalog::readSensorsDb()
     qDebug() << "Sensors.DB: записей" << out.size() << "из" << t.numRecords;
     return out;
 }
+
+bool SensorCatalog::syncSensor(int id, const QString &name, double mn, double mx)
+{
+    const QVariantList src = csvSensors();
+    QVariantList rows;
+    bool found = false;
+    for (const QVariant &v : src) {
+        const QVariantMap s = v.toMap();
+        const int sid = s.value("id").toInt();
+        QVariantMap r;
+        r["id"] = sid;
+        r["unit"] = s.value("unit").toString();
+        if (sid == id) {
+            r["name"] = name; r["mn"] = mn; r["mx"] = mx;
+            found = true;
+        } else {
+            r["name"] = s.value("name").toString();
+            r["mn"] = displayMin(sid); r["mx"] = displayMax(sid);
+        }
+        rows.append(r);
+    }
+    if (!found) {
+        QVariantMap r;
+        r["id"] = id; r["name"] = name; r["unit"] = QString();
+        r["mn"] = mn; r["mx"] = mx;
+        rows.append(r);
+    }
+    return saveCsv(rows);
+}

@@ -309,6 +309,7 @@ void ChartConfigManager::addTrace(int col, int sensorId, const QString &title,
     emit dataChanged(index(col), index(col));
     save();
     emit configChanged();
+    emit traceEdited(sensorId, title, mn, mx);
 }
 
 void ChartConfigManager::updateTrace(int col, int traceId, int sensorId, const QString &title,
@@ -325,6 +326,7 @@ void ChartConfigManager::updateTrace(int col, int traceId, int sensorId, const Q
         emit dataChanged(index(col), index(col));
         save();
         emit configChanged();
+        emit traceEdited(sensorId, title, mn, mx);
         return;
     }
 }
