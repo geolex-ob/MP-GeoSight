@@ -67,6 +67,7 @@ public:
 
     int timeWindow() const { return m_timeWindow; }
     void setTimeWindow(int s);
+    Q_INVOKABLE void setTimeWindowLive(int s);
     int depthSensorId() const { return m_depthSensor; }
     void setDepthSensorId(int id);
     int bitSensorId() const { return m_bitSensor; }

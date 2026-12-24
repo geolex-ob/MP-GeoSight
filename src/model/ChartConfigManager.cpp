@@ -225,6 +225,13 @@ void ChartConfigManager::setTimeWindow(int s)
     emit configChanged();
 }
 
+void ChartConfigManager::setTimeWindowLive(int s)
+{
+    s = qBound(30, s, 86400);
+    if (s == m_timeWindow) return;
+    m_timeWindow = s;
+    emit configChanged();
+}
 void ChartConfigManager::setDepthSensorId(int id)
 {
     if (id == m_depthSensor) return;
