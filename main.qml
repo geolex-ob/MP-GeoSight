@@ -803,6 +803,49 @@ ApplicationWindow {
                 toolDepthSensorId: 115
                 offsetSeconds: chartManager.viewOffset
             }
+            MouseArea {
+                id: axisZoom
+                x: 0; y: 0
+                width: root.gutterW
+                height: parent.height
+                z: 6
+                acceptedButtons: Qt.LeftButton
+                hoverEnabled: true
+                cursorShape: Qt.SizeVerCursor
+                property real startY: 0
+                property int startWin: 900
+                property real startOff: 0
+                property real frac: 0.5
+                onPressed: function(m) {
+                    startY = m.y
+                    startWin = chartManager.timeWindow
+                    startOff = chartManager.viewOffset
+                    frac = Math.max(0.0, Math.min(1.0, m.y / height))
+                }
+                onPositionChanged: function(m) {
+                    if (!pressed) return
+                    const dy = m.y - startY
+                    var w = Math.round(startWin * Math.pow(2, -dy / 120))
+                    w = Math.max(30, Math.min(86400, w))
+                    var vo = startOff + (startWin - w) * (1 - frac)
+                    vo = Math.max(0, Math.min(root.maxOffset(), vo))
+                    chartManager.viewOffset = Math.round(vo)
+                    chartManager.setTimeWindowLive(w)
+                }
+                onWheel: function(w) {
+                    const f = w.angleDelta.y > 0 ? 1 / 1.25 : 1.25
+                    const fracHere = Math.max(0.0, Math.min(1.0, w.y / height))
+                    const oldW = chartManager.timeWindow
+                    const newW = Math.max(30, Math.min(86400, Math.round(oldW * f)))
+                    var vo = chartManager.viewOffset + (oldW - newW) * (1 - fracHere)
+                    vo = Math.max(0, Math.min(root.maxOffset(), vo))
+                    chartManager.viewOffset = Math.round(vo)
+                    chartManager.setTimeWindowLive(newW)
+                    chartManager.saveNow()
+                }
+                onReleased: { chartManager.saveNow() }
+            }
+
 
             Item {
                 id: archiveScroll
@@ -1066,7 +1109,7 @@ ApplicationWindow {
                     color: "#8894A0"; font.pixelSize: 11
                     text: root.rulerMode
                     ? "Линейка: двойной клик — метки на всех параметрах. Тяните линию ЛКМ. ПКМ по линии — убрать."
-                    : "Колесо — архив. Двойной клик — метка (тянуть ЛКМ). Тяните правый край колонки — ширина."
+                    : "Колесо — архив. Двойной клик — метка (тянуть ЛКМ). Тяните правый край колонки — ширина. Шкала времени: ЛКМ вниз/вверх — растянуть/сжать, колесо над шкалой — зум."
                 }
                 Label {
                     id: toastLabel
