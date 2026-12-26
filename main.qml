@@ -67,14 +67,27 @@ ApplicationWindow {
     width: 1600; height: 900
     minimumWidth: 1280
     minimumHeight: 720
-    color: "#E8EBEE"
+    color: root.panel
     title: "MP GeoSight"
+    font.family: themeIni.uiFont === "" ? Application.font.family : themeIni.uiFont
+    palette.window: root.panel
+    palette.base: root.paper
+    palette.text: root.ink
+    palette.windowText: root.ink
+    palette.button: root.paper
+    palette.buttonText: root.ink
+    palette.placeholderText: root.muted
+    palette.highlight: root.accent
+    palette.highlightedText: "#FFFFFF"
 
-    readonly property color ink: "#12314E"
-    readonly property color inkSoft: "#28517A"
+    property color ink: themeIni.fg
+    property color inkSoft: Qt.lighter(themeIni.fg, 1.3)
     readonly property color accent: "#E8A013"
-    readonly property color paper: "#FFFFFF"
-    readonly property color line: "#B9C4CE"
+    property color paper: themeIni.paper
+    property color line: themeIni.colBorder
+    property color muted: themeIni.muted
+    property color panel: themeIni.panel
+    property color chrome: themeIni.chrome
     readonly property color ok: "#1D8A4E"
     readonly property color bad: "#C22B2B"
     property int gutterW: timeAxis.preferredWidth
@@ -343,7 +356,7 @@ ApplicationWindow {
         background: Rectangle {
             radius: 6
             implicitHeight: 30
-            color: tb.down ? root.inkSoft : (tb.hovered ? "#FDF3DC" : "#FFFFFF")
+            color: tb.down ? root.chrome : (tb.hovered ? Qt.lighter(root.panel, 1.12) : root.paper)
             border.color: tb.hovered ? root.accent : root.line
         }
     }
@@ -355,7 +368,7 @@ ApplicationWindow {
         property color bar: root.accent
         Layout.preferredWidth: 108
         Layout.preferredHeight: 40
-        color: "#FFFFFF"
+        color: root.paper
         border.color: root.line
         radius: 6
         Rectangle { x: 0; y: 6; width: 3; height: parent.height - 12; radius: 2; color: vb.bar }
@@ -364,7 +377,7 @@ ApplicationWindow {
             spacing: 0
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: vb.caption; font.pixelSize: 9; font.bold: true; color: "#6B7A88"
+                text: vb.caption; font.pixelSize: 9; font.bold: true; color: root.muted
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -373,109 +386,122 @@ ApplicationWindow {
             }
         }
     }
+    component ColorField: RowLayout {
+        property string label: ""
+        property color value: "#000000"
+        property var setter: null
+        spacing: 8
+        Label { text: label; Layout.preferredWidth: 170 }
+        Rectangle { width: 46; height: 24; radius: 3; border.color: "#777"; color: value }
+        Button { text: "Выбрать…"; onClicked: colorPickerDialog.openColor(value.toString(), setter) }
+    }
 
-    menuBar: MenuBar {
-        background: Rectangle { color: root.ink; implicitHeight: 32 }
-        palette.windowText: "#FFFFFF"
-        palette.highlight: root.accent
-        palette.highlightedText: "#85D0FF"
+
+    Menu {
+        id: mainMenu
+    width: 300
+    title: "Меню"
+    palette.text: root.ink
+    palette.window: root.paper
+    palette.highlight: Qt.lighter(root.panel, 1.25)
+    palette.highlightedText: root.ink
+    background: Rectangle { color: root.paper; border.color: root.line; radius: 6 }
+    MenuItem { text: "Редактор Sensors.csv…"; onTriggered: sensorsDialog.openEditor() }
+    MenuItem { text: "Импорт из Sensors.DB…"; onTriggered: win.importDb() }
+    MenuItem { text: "Настройки подключения…"; onTriggered: settingsDialog.open() }
+    MenuItem { text: "Оформление…"; onTriggered: themeDialog.open() }
+    MenuSeparator { }
+    Menu {
+        width: 300
+        title: "Профили (.cfg)"
+        palette.text: root.ink
+        palette.window: root.paper
+        palette.highlight: Qt.lighter(root.panel, 1.25)
+        background: Rectangle { color: root.paper; border.color: root.line; radius: 6 }
+        MenuItem { text: "Сохранить профиль…"; onTriggered: libSave.open() }
+        MenuItem { text: "Путь к профилям"; onTriggered: pathLoad.open() }
+        MenuSeparator { }
         Menu {
             width: 300
-            title: "Меню"
+            id: libMenu
+            title: "Загрузить профиль колонок"
+            onAboutToShow: root.profilesRev++
             palette.text: root.ink
-            palette.window: "#FFFFFF"
-            palette.highlight: "#FDF3DC"
-            palette.highlightedText: root.ink
-            background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
-            MenuItem { text: "Редактор Sensors.csv…"; onTriggered: sensorsDialog.openEditor() }
-            MenuItem { text: "Импорт из Sensors.DB…"; onTriggered: win.importDb() }
-            MenuItem { text: "Настройки подключения…"; onTriggered: settingsDialog.open() }
-            MenuSeparator { }
-            Menu {
-                width: 300
-                title: "Профили (.cfg)"
-                palette.text: root.ink
-                palette.window: "#FFFFFF"
-                palette.highlight: "#FDF3DC"
-                background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
-                MenuItem { text: "Сохранить профиль…"; onTriggered: libSave.open() }
-                MenuItem { text: "Путь к профилям"; onTriggered: pathLoad.open() }
-                MenuSeparator { }
-                Menu {
-                    width: 300
-                    id: libMenu
-                    title: "Загрузить профиль колонок"
-                    onAboutToShow: root.profilesRev++
-                    palette.text: root.ink
-                    palette.highlight: "#FDF3DC"
-                    background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
-                    Instantiator {
-                        model: (root.profilesRev, chartManager.profileNames())
-                        delegate: MenuItem {
-                            required property var modelData
-                            text: modelData
-                            onTriggered: {
-                                if (chartManager.importFromFile(chartManager.profilePath(modelData))) {
-                                    root.profilesRev++
-                                    root.toast("Профиль применён: " + modelData)
-                                } else root.toast("Ошибка: " + chartManager.lastError())
-                            }
-                        }
-                        onObjectAdded: libMenu.insertItem(index, object)
-                        onObjectRemoved: libMenu.removeItem(object)
+            palette.highlight: Qt.lighter(root.panel, 1.25)
+            background: Rectangle { color: root.paper; border.color: root.line; radius: 6 }
+            Instantiator {
+                model: (root.profilesRev, chartManager.profileNames())
+                delegate: MenuItem {
+                    required property var modelData
+                    text: modelData
+                    onTriggered: {
+                        if (chartManager.importFromFile(chartManager.profilePath(modelData))) {
+                            root.profilesRev++
+                            root.toast("Профиль применён: " + modelData)
+                        } else root.toast("Ошибка: " + chartManager.lastError())
                     }
-                    MenuItem { text: "(нет сохранённых профилей)"; enabled: false; visible: chartManager.profileNames().length === 0 }
                 }
+                onObjectAdded: libMenu.insertItem(index, object)
+                onObjectRemoved: libMenu.removeItem(object)
             }
-            MenuSeparator { }
-            MenuItem {
-                id: rulerItem
-                checkable: true
-                checked: root.rulerMode
-                text: (checked ? "✓  " : "     ") + "Линейки или Метки"
-                onTriggered: {
-                    root.rulerMode = checked
-                    if (!checked) root.rulerClearAll()
-                        root.toast(checked ? "Линейка: двойной клик ставит метки на всех параметрах всех колонок"
-                        : "Обычные Метки")
-                }
-            }
-            MenuItem {
-                text: "Убрать все линейки"
-                enabled: root.rulerTimes.length > 0
-                onTriggered: root.rulerClearAll()
-            }
-            MenuSeparator { }
-            MenuItem {
-                text: "Обновить названия из Sensors.csv"
-                onTriggered: {
-                    if (sensorCatalog.reloadCsv()) root.applyCsvNames(true)
-                        else root.toast("Sensors.csv не найден рядом с программой")
-                }
-            }
-            MenuItem { text: "Переподключиться"; onTriggered: { networkManager.reconnect(); root.toast("Переподключение к " + networkManager.serverIP + " …") } }
-            MenuItem {
-                id: autoItem
-                checkable: true
-                checked: networkManager.autoConnect
-                text: (checked ? "✓  " : "     ") + "Автоподключение при запуске"
-                onTriggered: networkManager.autoConnect = checked
-            }
-            MenuSeparator { }
-            MenuItem { text: "О программе…"; onTriggered: aboutDialog.open() }
-            MenuItem { text: "Выход"; onTriggered: Qt.quit() }
+            MenuItem { text: "(нет сохранённых профилей)"; enabled: false; visible: chartManager.profileNames().length === 0 }
         }
     }
+    MenuSeparator { }
+    MenuItem {
+        id: rulerItem
+        checkable: true
+        checked: root.rulerMode
+        text: (checked ? "✓  " : "     ") + "Линейки или Метки"
+        onTriggered: {
+            root.rulerMode = checked
+            if (!checked) root.rulerClearAll()
+                root.toast(checked ? "Линейка: двойной клик ставит метки на всех параметрах всех колонок"
+                : "Обычные Метки")
+        }
+    }
+    MenuItem {
+        text: "Убрать все линейки"
+        enabled: root.rulerTimes.length > 0
+        onTriggered: root.rulerClearAll()
+    }
+    MenuSeparator { }
+    MenuItem {
+        text: "Обновить названия из Sensors.csv"
+        onTriggered: {
+            if (sensorCatalog.reloadCsv()) root.applyCsvNames(true)
+                else root.toast("Sensors.csv не найден рядом с программой")
+        }
+    }
+    MenuItem { text: "Переподключиться"; onTriggered: { networkManager.reconnect(); root.toast("Переподключение к " + networkManager.serverIP + " …") } }
+    MenuItem {
+        id: autoItem
+        checkable: true
+        checked: networkManager.autoConnect
+        text: (checked ? "✓  " : "     ") + "Автоподключение при запуске"
+        onTriggered: networkManager.autoConnect = checked
+    }
+    MenuSeparator { }
+    MenuItem { text: "О программе…"; onTriggered: aboutDialog.open() }
+    MenuItem { text: "Выход"; onTriggered: Qt.quit() }
+        }
 
     header: Rectangle {
         height: 56
-        color: "#F4F6F8"
+        color: root.panel
         border.color: root.line
         RowLayout {
             anchors.fill: parent
             anchors.margins: 8
             spacing: 8
 
+            ToolButton {
+                id: btnMenu
+                text: "Меню"
+                font.pixelSize: 12
+                Layout.preferredHeight: 30
+                onClicked: mainMenu.popup(btnMenu, 0, btnMenu.height)
+            }
             Rectangle {
                 Layout.preferredHeight: 30
                 Layout.preferredWidth: 150
@@ -539,12 +565,12 @@ ApplicationWindow {
                 }
                 onActivated: function(i) { chartManager.timeWindow = winModel.get(i).sec }
                 Component.onCompleted: root.syncWin()
-                background: Rectangle { radius: 6; color: "#FFFFFF"; border.color: winCombo.hovered ? root.accent : root.line }
+                background: Rectangle { radius: 6; color: root.paper; border.color: winCombo.hovered ? root.accent : root.line }
                 popup: Popup {
                     y: winCombo.height + 2
                     width: winCombo.width
                     height: Math.min(winModel.count * 30 + 8, root.height - 140)
-                    background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
+                    background: Rectangle { color: root.paper; border.color: root.line; radius: 6 }
                     contentItem: ListView {
                         clip: true
                         model: winModel
@@ -555,7 +581,7 @@ ApplicationWindow {
                             required property var model
                             required property int index
                             contentItem: Text { text: model.label; color: root.ink; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
-                            background: Rectangle { color: highlighted ? "#FDF3DC" : "transparent" }
+                            background: Rectangle { color: highlighted ? Qt.lighter(root.panel, 1.25) : "transparent" }
                             onClicked: {
                                 winCombo.currentIndex = index
                                 chartManager.timeWindow = winModel.get(index).sec
@@ -589,7 +615,7 @@ ApplicationWindow {
                     required property int index
                     Layout.preferredWidth: 92
                     Layout.preferredHeight: 40
-                    color: "#FFFFFF"
+                    color: root.paper
                     border.color: root.line
                     radius: 6
                     property var info: (root.infosRev, chartManager.infos())[infoHdr.index]
@@ -602,7 +628,7 @@ ApplicationWindow {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             text: info.title
-                            font.pixelSize: 8; font.bold: true; color: "#6B7A88"
+                            font.pixelSize: 8; font.bold: true; color: root.muted
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -617,12 +643,12 @@ ApplicationWindow {
                         onDoubleClicked: infoDialog.openFor(infoHdr.index)
                     }
                     Text { anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 3
-                        text: "⚙"; font.pixelSize: 8; color: "#B9C4CE" }
+                        text: "⚙"; font.pixelSize: 8; color: root.muted }
                 }
             }
             Rectangle {
                 Layout.preferredWidth: 96; Layout.preferredHeight: 40
-                color: "#FFFFFF"; border.color: root.line; radius: 6
+                color: root.paper; border.color: root.line; radius: 6
                 Text { id: clock; anchors.centerIn: parent; font.pixelSize: 32; font.bold: true; color: root.ink }
                 Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true
                     onTriggered: clock.text = Qt.formatTime(new Date(), "hh:mm") }
@@ -646,14 +672,31 @@ ApplicationWindow {
                 x: 0; y: 0
                 width: root.gutterW
                 height: parent.height
-                color: "#F2F5F7"
+                color: root.panel
                 border.color: root.line
-                Column {
-                    anchors.centerIn: parent
-                    spacing: 2
-                    Text { text: "Глубина"; font.pixelSize: 10; font.bold: true; color: root.ink; width: parent.width; horizontalAlignment: Text.AlignHCenter }
-                    Text { text: "Время"; font.pixelSize: 10; font.bold: true; color: root.ink; width: parent.width; horizontalAlignment: Text.AlignHCenter }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 4
+                    height: parent.height - 8
+                    spacing: 6
+                    Text {
+                        text: "Глубина".split("").join("\n")
+                        font.pixelSize: 10; font.bold: true; color: root.ink
+                        horizontalAlignment: Text.AlignHCenter
+                        lineHeight: 1.0
+                        fontSizeMode: Text.VerticalFit
+                        height: parent.height
+                    }
+                    Text {
+                        text: "Время".split("").join("\n")
+                        font.pixelSize: 10; font.bold: true; color: root.ink
+                        horizontalAlignment: Text.AlignHCenter
+                        lineHeight: 1.0
+                        fontSizeMode: Text.VerticalFit
+                        height: parent.height
+                    }
                 }
+
             }
 
             Repeater {
@@ -666,8 +709,8 @@ ApplicationWindow {
                     y: 0
                     width: (root.colRev, root.colWidth(index))
                     height: parent.height
-                    color: "#FBFCFD"
-                    border.color: root.line
+                    color: root.paper
+                    border.color: themeIni.colBorder
 
                     Column {
                         anchors.fill: parent
@@ -734,7 +777,7 @@ ApplicationWindow {
                                                 required property int index
                                                 width: (parent ? parent.width : 0) / 5
                                                 font.pixelSize: 7
-                                                color: "#8894A0"
+                                                color: root.muted
                                                 horizontalAlignment: index === 0 ? Text.AlignLeft : index === 4 ? Text.AlignRight : Text.AlignHCenter
                                                 text: (modelData.min + (modelData.max - modelData.min) * index / 4).toFixed(1)
                                             }
@@ -755,8 +798,8 @@ ApplicationWindow {
                                     width: 300
                                     id: rowMenu
                                     palette.text: root.ink
-                                    palette.highlight: "#FDF3DC"
-                                    background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 6 }
+                                    palette.highlight: Qt.lighter(root.panel, 1.25)
+                                    background: Rectangle { color: root.paper; border.color: themeIni.colBorder; radius: 6 }
                                     MenuItem { text: "Изменить…"; onTriggered: traceDialog.openEdit(hdrRect.index, modelData) }
                                     MenuItem { text: "Убрать"; onTriggered: chartManager.removeTrace(hdrRect.index, modelData.id) }
                                 }
@@ -775,7 +818,7 @@ ApplicationWindow {
                                     (Math.log10(chartManager.columnMax(hdrRect.index)) - Math.log10(chartManager.columnMin(hdrRect.index))) *
                                     (parent.width - 34) : 0
                                     font.pixelSize: 7
-                                    color: "#8894A0"
+                                    color: root.muted
                                     text: root.fmtDec(modelData)
                                 }
                             }
@@ -802,6 +845,8 @@ ApplicationWindow {
                 depthSensorId: chartManager.depthSensorId
                 toolDepthSensorId: 115
                 offsetSeconds: chartManager.viewOffset
+                bgColor: themeIni.panel
+                fgColor: themeIni.fg
             }
             MouseArea {
                 id: axisZoom
@@ -867,7 +912,7 @@ ApplicationWindow {
                     width: root.sbW - 4
                     height: archiveScroll.trackH
                     radius: (root.sbW - 4) / 2
-                    color: "#E3E8EC"
+                    color: Qt.darker(root.panel, 1.15)
                     border.color: root.line
                     MouseArea {
                         anchors.fill: parent
@@ -898,7 +943,7 @@ ApplicationWindow {
                     width: root.sbW - 4
                     height: archiveScroll.thumbH
                     radius: (root.sbW - 4) / 2
-                    color: sbDrag.active ? root.accent : (sbHover.containsMouse ? root.inkSoft : "#9FB0BF")
+                    color: sbDrag.active ? root.accent : (sbHover.containsMouse ? root.inkSoft : Qt.lighter(root.panel, 1.7))
                     border.color: root.ink
                     border.width: 1
                     MouseArea { id: sbHover; anchors.fill: parent; hoverEnabled: true
@@ -941,14 +986,17 @@ ApplicationWindow {
                     y: 0
                     width: (root.colRev, root.colWidth(index))
                     height: parent.height
-                    color: "#FFFFFF"
-                    border.color: root.line
+                    color: themeIni.chartBg
+                    border.color: themeIni.colBorder
 
                     GeoChart {
                         id: geoChart
                         anchors.fill: parent
                         anchors.margins: 0
                         store: dataStore
+                        bgColor: themeIni.chartBg
+                        gridColor: themeIni.gridColor
+                        fontFamily: themeIni.uiFont
                         traces: colRect.modelData
                         windowSeconds: chartManager.timeWindow
                         offsetSeconds: chartManager.viewOffset
@@ -1097,7 +1145,7 @@ ApplicationWindow {
 
     footer: Rectangle {
         height: 26
-        color: "#F4F6F8"
+        color: root.panel
         border.color: root.line
         RowLayout {
             anchors.fill: parent
@@ -1106,7 +1154,7 @@ ApplicationWindow {
             Label { text: networkManager.connected ? "● Подключено" : "○ Отключено"
                 color: networkManager.connected ? root.ok : root.bad; font.pixelSize: 12 }
                 Label {
-                    color: "#8894A0"; font.pixelSize: 11
+                    color: root.muted; font.pixelSize: 11
                     text: root.rulerMode
                     ? "Линейка: двойной клик — метки на всех параметрах. Тяните линию ЛКМ. ПКМ по линии — убрать."
                     : "Колесо — архив. Двойной клик — метка (тянуть ЛКМ). Тяните правый край колонки — ширина. Шкала времени: ЛКМ вниз/вверх — растянуть/сжать, колесо над шкалой — зум."
@@ -1123,7 +1171,7 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
                 Label {
                     id: srvLabel
-                    color: "#55636F"
+                    color: root.muted
                     font.pixelSize: 12
                     Timer {
                         interval: 1000; running: true; repeat: true; triggeredOnStart: true
@@ -1137,6 +1185,20 @@ ApplicationWindow {
         }
     }
 
+    Settings {
+        id: themeIni
+        fileName: chartManager.appDir() + "/theme.ini"
+        category: "theme"
+        property string chartBg: "#FFFFFF"
+        property string gridColor: "#BBBBBB"
+        property string colBorder: "#B9C4CE"
+        property string uiFont: ""
+        property string fg: "#12314E"
+        property string muted: "#6B7A88"
+        property string panel: "#F4F6F8"
+        property string paper: "#FFFFFF"
+        property string chrome: "#12314E"
+    }
     Settings {
         id: uiSettings
         category: "ui"
@@ -1179,7 +1241,7 @@ ApplicationWindow {
             Label { text: "Параметр: " + alarmWarningDialog.sensorTitle; font.bold: true; color: root.bad; Layout.fillWidth: true }
             Label { text: "Текущее значение: " + alarmWarningDialog.sensorValue; font.family: "Monospace"; Layout.fillWidth: true }
             Label { text: "Допустимо: " + alarmWarningDialog.alarmMin.toFixed(2) + " ... " + alarmWarningDialog.alarmMax.toFixed(2)
-                    color: "#6B7A88"; Layout.fillWidth: true }
+                    color: root.muted; Layout.fillWidth: true }
         }
     }
 
@@ -1280,12 +1342,12 @@ ApplicationWindow {
             spacing: 8
             RowLayout {
                 Layout.fillWidth: true; spacing: 6
-                Label { text: "Для всех:"; color: "#8894A0"; font.pixelSize: 12 }
+                Label { text: "Для всех:"; color: root.muted; font.pixelSize: 12 }
                 Button { text: "Импортировать"; font.pixelSize: 11; onClicked: win.setAllDbChoice(1) }
                 Button { text: "Не импортировать"; font.pixelSize: 11; onClicked: win.setAllDbChoice(0) }
                 Button { text: "Заменить"; font.pixelSize: 11; onClicked: win.setAllDbChoice(2) }
                 Item { Layout.fillWidth: true }
-                Label { font.pixelSize: 11; color: "#8894A0"
+                Label { font.pixelSize: 11; color: root.muted
                     text: "Импортировать: " + win.dbChoiceCount(1) + " · Не импортировать: " + win.dbChoiceCount(0) + " · Заменить: " + win.dbChoiceCount(2) }
             }
             RowLayout {
@@ -1308,7 +1370,7 @@ ApplicationWindow {
                     width: dbview.width; spacing: 6
                     Label { text: String(modelData.id); Layout.preferredWidth: 60; font.family: "Monospace" }
                     Label { text: modelData.name; Layout.fillWidth: true; elide: Text.ElideRight }
-                    Label { text: modelData.unit || ""; Layout.preferredWidth: 60; color: "#8894A0" }
+                    Label { text: modelData.unit || ""; Layout.preferredWidth: 60; color: root.muted }
                     Item {
                         Layout.preferredWidth: 110; Layout.preferredHeight: 34; Layout.fillHeight: true
                         CheckBox {
@@ -1354,10 +1416,194 @@ ApplicationWindow {
             spacing: 8
             Text { width: 440; wrapMode: Text.Wrap; color: win.ink; font.pixelSize: 13
                   text: "Файл не найден, скопируйте Sensors.DB в папку с программой" }
-            Text { width: 440; wrapMode: Text.WrapAnywhere; color: "#8894A0"
+            Text { width: 440; wrapMode: Text.WrapAnywhere; color: root.muted
                   font.pixelSize: 11; font.family: "Monospace"; text: chartManager.appDir() }
         }
     }
+    Dialog {
+        id: themeDialog
+        title: "Оформление"
+        modal: true; width: 520
+        anchors.centerIn: Overlay.overlay
+        header: Rectangle { implicitHeight: 42; color: root.chrome; radius: 8
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
+            Text { anchors.centerIn: parent; text: themeDialog.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
+        background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            RowLayout { spacing: 8
+                Label { text: "Пресет:"; Layout.preferredWidth: 170 }
+                ComboBox { id: presetCombo; Layout.preferredWidth: 260
+                    model: ["Светлая (по умолчанию)", "Тёмная", "Пользовательская"]
+                    onActivated: function(i) {
+                        if (i === 0) { themeIni.chartBg = "#FFFFFF"; themeIni.gridColor = "#BBBBBB"; themeIni.colBorder = "#B9C4CE"
+                                       themeIni.fg = "#12314E"; themeIni.muted = "#6B7A88"; themeIni.panel = "#F4F6F8"; themeIni.paper = "#FFFFFF"; themeIni.chrome = "#12314E" }
+                        else if (i === 1) { themeIni.chartBg = "#161C22"; themeIni.gridColor = "#33404B"; themeIni.colBorder = "#46545F"
+                                            themeIni.fg = "#E8EBEE"; themeIni.muted = "#9AA7B4"; themeIni.panel = "#20262C"; themeIni.paper = "#2A3138"; themeIni.chrome = "#0B0F13" }
+                    }
+                }
+            }
+            ColorField { label: "Фон колонок:"; value: themeIni.chartBg
+                setter: function(c) { themeIni.chartBg = c; presetCombo.currentIndex = 2 } }
+            ColorField { label: "Цвет линий сетки:"; value: themeIni.gridColor
+                setter: function(c) { themeIni.gridColor = c; presetCombo.currentIndex = 2 } }
+            ColorField { label: "Разделители колонок:"; value: themeIni.colBorder
+                setter: function(c) { themeIni.colBorder = c; presetCombo.currentIndex = 2 } }
+            ColorField { label: "Фон интерфейса:"; value: themeIni.panel
+                setter: function(c) { themeIni.panel = c; presetCombo.currentIndex = 2 } }
+            ColorField { label: "Поверхности (диалоги, поля):"; value: themeIni.paper
+                setter: function(c) { themeIni.paper = c; presetCombo.currentIndex = 2 } }
+            ColorField { label: "Меню и шапки диалогов:"; value: themeIni.chrome
+                setter: function(c) { themeIni.chrome = c; presetCombo.currentIndex = 2 } }
+            ColorField { label: "Основной текст:"; value: themeIni.fg
+                setter: function(c) { themeIni.fg = c; presetCombo.currentIndex = 2 } }
+            ColorField { label: "Второстепенный текст:"; value: themeIni.muted
+                setter: function(c) { themeIni.muted = c; presetCombo.currentIndex = 2 } }
+            RowLayout { spacing: 8
+                Label { text: "Шрифт (пусто = системный):"; Layout.preferredWidth: 170 }
+                TextField { id: tfFont; text: themeIni.uiFont; Layout.preferredWidth: 260
+                    onEditingFinished: themeIni.uiFont = text.trim() }
+            }
+            Label { text: "Пример: Абвг 0123 ABC"; font.pixelSize: 14
+                font.family: themeIni.uiFont === "" ? Application.font.family : themeIni.uiFont }
+        }
+        footer: DialogButtonBox {
+            Button { text: "Сбросить"; DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+                onClicked: { themeIni.chartBg = "#FFFFFF"; themeIni.gridColor = "#BBBBBB"
+                             themeIni.colBorder = "#B9C4CE"; themeIni.uiFont = ""
+                             themeIni.fg = "#12314E"; themeIni.muted = "#6B7A88"
+                             themeIni.panel = "#F4F6F8"; themeIni.paper = "#FFFFFF"; themeIni.chrome = "#12314E"
+                             presetCombo.currentIndex = 0 } }
+            Button { text: "Закрыть"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
+        }
+    }
+
+    Dialog {
+        id: colorPickerDialog
+        title: "Выбор цвета"
+        modal: true; width: 320
+        anchors.centerIn: Overlay.overlay
+        property real pH: 0.0
+        property real pS: 0.0
+        property real pV: 1.0
+        property var applyCb: null
+        function hex2(n) { var s = n.toString(16); return s.length < 2 ? "0" + s : s }
+        function hsvToRgb(h, s, v) {
+            var c = v * s
+            var hh = ((h % 360) + 360) % 360 / 60
+            var x = c * (1 - Math.abs(hh % 2 - 1))
+            var r = 0, g = 0, b = 0
+            if (hh < 1) { r = c; g = x } else if (hh < 2) { r = x; g = c }
+            else if (hh < 3) { g = c; b = x } else if (hh < 4) { g = x; b = c }
+            else if (hh < 5) { r = x; b = c } else { r = c; b = x }
+            var m = v - c
+            return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)]
+        }
+        function currentHex() { var c = hsvToRgb(pH, pS, pV); return "#" + hex2(c[0]) + hex2(c[1]) + hex2(c[2]) }
+        function rgbToHsv(r, g, b) {
+            r /= 255; g /= 255; b /= 255
+            var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn
+            var h = 0
+            if (d > 0) {
+                if (mx === r) h = 60 * (((g - b) / d) % 6)
+                else if (mx === g) h = 60 * ((b - r) / d + 2)
+                else h = 60 * ((r - g) / d + 4)
+            }
+            if (h < 0) h += 360
+            return [h, (mx > 0 ? d / mx : 0), mx]
+        }
+        function openColor(hex, cb) {
+            var h = String(hex)
+            if (h.charAt(0) === "#") h = h.substring(1)
+            if (h.length === 6) {
+                var hsv = rgbToHsv(parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16))
+                pH = hsv[0]; pS = hsv[1]; pV = hsv[2]
+            }
+            applyCb = cb
+            open()
+        }
+        header: Rectangle { implicitHeight: 36; color: root.chrome; radius: 8
+            Text { anchors.centerIn: parent; text: colorPickerDialog.title; color: "#FFFFFF"; font.pixelSize: 13; font.bold: true } }
+        background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
+        contentItem: ColumnLayout {
+            spacing: 8
+            Item {
+                Layout.preferredWidth: 260; Layout.preferredHeight: 180
+                Canvas {
+                    id: svCanvas; width: 260; height: 180
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        var c = colorPickerDialog.hsvToRgb(colorPickerDialog.pH, 1, 1)
+                        ctx.fillStyle = "#" + colorPickerDialog.hex2(c[0]) + colorPickerDialog.hex2(c[1]) + colorPickerDialog.hex2(c[2])
+                        ctx.fillRect(0, 0, width, height)
+                        var gw = ctx.createLinearGradient(0, 0, width, 0)
+                        gw.addColorStop(0, "rgba(255,255,255,1)"); gw.addColorStop(1, "rgba(255,255,255,0)")
+                        ctx.fillStyle = gw; ctx.fillRect(0, 0, width, height)
+                        var gb = ctx.createLinearGradient(0, 0, 0, height)
+                        gb.addColorStop(0, "rgba(0,0,0,0)"); gb.addColorStop(1, "rgba(0,0,0,1)")
+                        ctx.fillStyle = gb; ctx.fillRect(0, 0, width, height)
+                    }
+                    Connections { target: colorPickerDialog; function onPHChanged() { svCanvas.requestPaint() } }
+                }
+                Rectangle {
+                    x: colorPickerDialog.pS * 260 - 6; y: (1 - colorPickerDialog.pV) * 180 - 6
+                    width: 12; height: 12; radius: 6
+                    border.color: "#FFFFFF"; border.width: 2; color: "transparent"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    function grab(m) {
+                        colorPickerDialog.pS = Math.max(0, Math.min(1, m.x / 260))
+                        colorPickerDialog.pV = Math.max(0, Math.min(1, 1 - m.y / 180))
+                    }
+                    onPressed: grab(mouse)
+                    onPositionChanged: if (pressed) grab(mouse)
+                }
+            }
+            Item {
+                Layout.preferredWidth: 260; Layout.preferredHeight: 18
+                Canvas {
+                    id: hueCanvas; width: 260; height: 18
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        var g = ctx.createLinearGradient(0, 0, width, 0)
+                        var stops = ["#FF0000", "#FFFF00", "#00FF00", "#00FFFF", "#0000FF", "#FF00FF", "#FF0000"]
+                        for (var i = 0; i < stops.length; ++i) g.addColorStop(i / 6, stops[i])
+                        ctx.fillStyle = g; ctx.fillRect(0, 0, width, height)
+                    }
+                }
+                Rectangle { x: colorPickerDialog.pH / 360 * 260 - 3; width: 6; height: 18
+                    border.color: "#FFFFFF"; border.width: 1; color: "#88000000" }
+                MouseArea {
+                    anchors.fill: parent
+                    function grab(m) { colorPickerDialog.pH = Math.max(0, Math.min(359.9, m.x / 260 * 360)) }
+                    onPressed: grab(mouse)
+                    onPositionChanged: if (pressed) grab(mouse)
+                }
+            }
+            RowLayout { spacing: 8
+                Label { text: "HTML:" }
+                TextField {
+                    id: hexTf; Layout.preferredWidth: 120
+                    text: colorPickerDialog.currentHex()
+                    onEditingFinished: {
+                        var v = text.trim(); if (v.charAt(0) === "#") v = v.substring(1)
+                        if (/^[0-9A-Fa-f]{6}$/.test(v)) {
+                            var hsv = colorPickerDialog.rgbToHsv(parseInt(v.substr(0, 2), 16), parseInt(v.substr(2, 2), 16), parseInt(v.substr(4, 2), 16))
+                            colorPickerDialog.pH = hsv[0]; colorPickerDialog.pS = hsv[1]; colorPickerDialog.pV = hsv[2]
+                        } else { text = colorPickerDialog.currentHex() }
+                    }
+                }
+                Rectangle { width: 46; height: 24; radius: 3; border.color: "#777"; color: colorPickerDialog.currentHex() }
+            }
+        }
+        footer: DialogButtonBox {
+            Button { text: "ОК"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                onClicked: { if (colorPickerDialog.applyCb) colorPickerDialog.applyCb(colorPickerDialog.currentHex()); colorPickerDialog.close() } }
+            Button { text: "Отмена"; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
+        }
+    }
+
     SettingsDialog { id: settingsDialog }
     AboutDialog { id: aboutDialog }
     TraceDialog { id: traceDialog }
@@ -1375,10 +1621,10 @@ ApplicationWindow {
             cdMax.text = String(chartManager.columnMax(i))
             open()
         }
-        header: Rectangle { implicitHeight: 42; color: root.ink; radius: 8
+        header: Rectangle { implicitHeight: 42; color: root.chrome; radius: 8
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
             Text { anchors.centerIn: parent; text: colDialog.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
-            background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 8 }
+            background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
             contentItem: ColumnLayout {
                 spacing: 10
                 CheckBox { id: cdLog; text: "Логарифмическая шкала" }
@@ -1389,7 +1635,7 @@ ApplicationWindow {
                     Label { text: "Макс:"; color: root.ink; font.pixelSize: 12 }
                     TextField { id: cdMax; Layout.preferredWidth: 110; font.pixelSize: 13 }
                 }
-                Label { text: "Для лог-шкалы мин должен быть больше нуля."; color: "#8894A0"; font.pixelSize: 11 }
+                Label { text: "Для лог-шкалы мин должен быть больше нуля."; color: root.muted; font.pixelSize: 11 }
             }
             footer: DialogButtonBox {
                 Button { text: "Применить"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
@@ -1411,11 +1657,11 @@ ApplicationWindow {
         title: "Удалить колонку"
         modal: true; width: 430
         anchors.centerIn: Overlay.overlay
-        header: Rectangle { implicitHeight: 42; color: root.ink; radius: 8
+        header: Rectangle { implicitHeight: 42; color: root.chrome; radius: 8
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
             Text { anchors.centerIn: parent; text: colCloseConfirm.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
-            background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 8 }
-            contentItem: Label { wrapMode: Text.Wrap; color: "#33424F"; font.pixelSize: 13
+            background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
+            contentItem: Label { wrapMode: Text.Wrap; color: root.ink; font.pixelSize: 13
                 text: "Удалить колонку " + (root.pendingRemoveCol + 1) + " вместе со всеми её параметрами?" }
                 footer: DialogButtonBox {
                     Button { text: "Удалить"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
@@ -1433,19 +1679,19 @@ ApplicationWindow {
         modal: true; width: 440
         anchors.centerIn: Overlay.overlay
         onAboutToShow: libName.text = "profile-" + Qt.formatDateTime(new Date(), "yyyyMMdd-hhmm") + ".cfg"
-        header: Rectangle { implicitHeight: 42; color: root.ink; radius: 8
+        header: Rectangle { implicitHeight: 42; color: root.chrome; radius: 8
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
             Text { anchors.centerIn: parent; text: libSave.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
-            background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 8 }
+            background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
             contentItem: ColumnLayout {
                 spacing: 10
-                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#33424F"; font.pixelSize: 13
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.ink; font.pixelSize: 13
                     text: "Имя профиля:" }
-                Label { Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: "#6B7A88"; font.pixelSize: 11
+                Label { Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: root.muted; font.pixelSize: 11
                     font.family: "Monospace"; text: "Папка: " + chartManager.appDir() + "/profiles" }
                     TextField { id: libName; Layout.fillWidth: true; font.pixelSize: 14; font.family: "Monospace"; color: root.ink
-                        background: Rectangle { radius: 6; color: libName.activeFocus ? "#FDF8EC" : "#FFFFFF"; border.color: libName.activeFocus ? root.accent : root.line } }
-                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#6B7A88"; font.pixelSize: 11
+                        background: Rectangle { radius: 6; color: libName.activeFocus ? Qt.lighter(root.accent, 1.85) : root.paper; border.color: libName.activeFocus ? root.accent : root.line } }
+                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.muted; font.pixelSize: 11
                             text: "Файлы .cfg можно копировать на другие ПК и применять через «Путь к профилям» или через «Загрузить профиль колонок»." }
             }
             footer: DialogButtonBox {
@@ -1469,16 +1715,16 @@ ApplicationWindow {
         title: editId >= 0 ? "Комментарий" : "Новый комментарий"
         modal: true; width: 420
         anchors.centerIn: Overlay.overlay
-        header: Rectangle { implicitHeight: 42; color: root.ink; radius: 8
+        header: Rectangle { implicitHeight: 42; color: root.chrome; radius: 8
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
             Text { anchors.centerIn: parent; text: commentDialog.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
-            background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 8 }
+            background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
             contentItem: TextArea {
                 id: commentText
                 wrapMode: TextArea.Wrap
                 font.pixelSize: 13
                 color: root.ink
-                background: Rectangle { color: "#FBFCFD"; border.color: root.line; radius: 6 }
+                background: Rectangle { color: root.paper; border.color: root.line; radius: 6 }
             }
             footer: DialogButtonBox {
                 Button { text: "Сохранить"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
@@ -1505,10 +1751,10 @@ ApplicationWindow {
             iTitle.text = inf.title; iSensor.value = inf.sensorId; iUnit.text = inf.unit; iDec.value = inf.decimals
             open()
         }
-        header: Rectangle { implicitHeight: 42; color: root.ink; radius: 8
+        header: Rectangle { implicitHeight: 42; color: root.chrome; radius: 8
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
             Text { anchors.centerIn: parent; text: infoDialog.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
-            background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 8 }
+            background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
             contentItem: ColumnLayout {
                 spacing: 10
                 Label { text: "Заголовок:"; color: root.ink; font.pixelSize: 12 }
@@ -1522,7 +1768,7 @@ ApplicationWindow {
                     Label { text: "Знаков:"; color: root.ink; font.pixelSize: 12 }
                     SpinBox { id: iDec; from: 0; to: 6; Layout.preferredWidth: 90 }
                 }
-                Label { text: "Датчик 0 = окно не выводит значение (—)."; color: "#8894A0"; font.pixelSize: 11 }
+                Label { text: "Датчик 0 = окно не выводит значение (—)."; color: root.muted; font.pixelSize: 11 }
             }
             footer: DialogButtonBox {
                 Button { text: "Сохранить"; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
@@ -1537,17 +1783,17 @@ ApplicationWindow {
         modal: true; width: 560
         anchors.centerIn: Overlay.overlay
         onAboutToShow: loadPath.text = chartManager.appDir() + "/profiles/"
-        header: Rectangle { implicitHeight: 42; color: root.ink; radius: 8
+        header: Rectangle { implicitHeight: 42; color: root.chrome; radius: 8
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.ink }
             Text { anchors.centerIn: parent; text: pathLoad.title; color: "#FFFFFF"; font.pixelSize: 14; font.bold: true } }
-        background: Rectangle { color: "#FFFFFF"; border.color: root.line; radius: 8 }
+        background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
         contentItem: ColumnLayout {
             spacing: 10
-            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#33424F"; font.pixelSize: 13
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.ink; font.pixelSize: 13
                 text: "Полный путь к файлу .cfg:" }
             TextField { id: loadPath; Layout.fillWidth: true; font.pixelSize: 13; font.family: "Monospace"; color: root.ink
-                background: Rectangle { radius: 6; color: loadPath.activeFocus ? "#FDF8EC" : "#FFFFFF"; border.color: loadPath.activeFocus ? root.accent : root.line } }
-            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#6B7A88"; font.pixelSize: 11
+                background: Rectangle { radius: 6; color: loadPath.activeFocus ? Qt.lighter(root.accent, 1.85) : root.paper; border.color: loadPath.activeFocus ? root.accent : root.line } }
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.muted; font.pixelSize: 11
                 text: "Профили из папки profiles также доступны в меню «Профили → Загрузить профиль колонок»." }
         }
         footer: DialogButtonBox {
