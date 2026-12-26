@@ -4,6 +4,15 @@ import QtQuick.Layouts 1.15
 
 Dialog {
     id: dlg
+    palette.window: dlg.win.panel
+    palette.base: dlg.win.paper
+    palette.button: dlg.win.paper
+    palette.text: dlg.win.ink
+    palette.windowText: dlg.win.ink
+    palette.buttonText: dlg.win.ink
+    palette.highlight: dlg.win.accent
+    palette.highlightedText: "#FFFFFF"
+    palette.mid: dlg.win.muted
     title: "О программе"
     modal: true
     width: 560
@@ -14,18 +23,18 @@ Dialog {
 
     header: Rectangle {
         implicitHeight: 46
-        color: dlg.win.ink
+        color: dlg.win.chrome
         radius: 8
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: dlg.win.ink }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: dlg.win.chrome }
         Text {
             anchors.centerIn: parent
             text: dlg.title
-            color: "#FFFFFF"
+            color: dlg.win.paper
             font.pixelSize: 15
             font.bold: true
         }
     }
-    background: Rectangle { color: "#FFFFFF"; border.color: dlg.win.line; radius: 8 }
+    background: Rectangle { color: dlg.win.paper; border.color: dlg.win.line; radius: 8 }
 
     contentItem: ColumnLayout {
         spacing: 12
@@ -43,7 +52,7 @@ Dialog {
                 Text {
                     anchors.centerIn: parent
                     text: "ГТИ"
-                    color: "#FFFFFF"
+                    color: dlg.win.paper
                     font.pixelSize: 22
                     font.bold: true
                 }
@@ -59,7 +68,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            color: "#33424F"
+            color: dlg.win.ink
             font.pixelSize: 13
             text: "Приём данных в реальном времени от СГТИ Разрез-2 на Geoscape v1.6.x " +
                   "Совмещённые графики с индивидуальными масштабами и цветами, общая шкала времени и глубины. " +

@@ -394,43 +394,64 @@ ApplicationWindow {
         Rectangle { width: 46; height: 24; radius: 3; border.color: "#777"; color: value }
         Button { text: "Выбрать…"; onClicked: colorPickerDialog.openColor(value.toString(), setter) }
     }
+    component ThemedMenuItem: MenuItem {
+        id: mi
+        contentItem: Text {
+            x: ((mi.indicator && mi.indicator.visible) ? mi.indicator.x + mi.indicator.width : 0) + 10
+            width: mi.width - x - ((mi.arrow && mi.arrow.visible) ? mi.arrow.width + 6 : 10)
+            anchors.verticalCenter: parent.verticalCenter
+            text: mi.text
+            font: mi.font
+            color: mi.enabled ? root.ink : root.muted
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            implicitHeight: 30
+            radius: 4
+            color: mi.highlighted ? Qt.lighter(root.panel, 1.25) : "transparent"
+        }
+    }
+
 
 
     Menu {
         id: mainMenu
+
+        palette.text: root.ink
+        palette.windowText: root.ink
+        palette.buttonText: root.ink
+        palette.window: root.paper
+        palette.base: root.paper
+        palette.button: root.paper
+        palette.highlight: Qt.lighter(root.panel, 1.25)
+        palette.highlightedText: root.ink
+        palette.brightText: "#FFFFFF"
+        palette.mid: root.muted
     width: 300
     title: "Меню"
-    palette.text: root.ink
-    palette.window: root.paper
-    palette.highlight: Qt.lighter(root.panel, 1.25)
-    palette.highlightedText: root.ink
     background: Rectangle { color: root.paper; border.color: root.line; radius: 6 }
-    MenuItem { text: "Редактор Sensors.csv…"; onTriggered: sensorsDialog.openEditor() }
-    MenuItem { text: "Импорт из Sensors.DB…"; onTriggered: win.importDb() }
-    MenuItem { text: "Настройки подключения…"; onTriggered: settingsDialog.open() }
-    MenuItem { text: "Оформление…"; onTriggered: themeDialog.open() }
+    ThemedMenuItem { text: "Редактор Sensors.csv…"; onTriggered: sensorsDialog.openEditor() }
+    ThemedMenuItem { text: "Импорт из Sensors.DB…"; onTriggered: win.importDb() }
+    ThemedMenuItem { text: "Настройки подключения…"; onTriggered: settingsDialog.open() }
+    ThemedMenuItem { text: "Оформление…"; onTriggered: themeDialog.open() }
     MenuSeparator { }
     Menu {
         width: 300
         title: "Профили (.cfg)"
-        palette.text: root.ink
-        palette.window: root.paper
-        palette.highlight: Qt.lighter(root.panel, 1.25)
         background: Rectangle { color: root.paper; border.color: root.line; radius: 6 }
-        MenuItem { text: "Сохранить профиль…"; onTriggered: libSave.open() }
-        MenuItem { text: "Путь к профилям"; onTriggered: pathLoad.open() }
+        ThemedMenuItem { text: "Сохранить профиль…"; onTriggered: libSave.open() }
+        ThemedMenuItem { text: "Путь к профилям"; onTriggered: pathLoad.open() }
         MenuSeparator { }
         Menu {
             width: 300
             id: libMenu
             title: "Загрузить профиль колонок"
             onAboutToShow: root.profilesRev++
-            palette.text: root.ink
-            palette.highlight: Qt.lighter(root.panel, 1.25)
             background: Rectangle { color: root.paper; border.color: root.line; radius: 6 }
             Instantiator {
                 model: (root.profilesRev, chartManager.profileNames())
-                delegate: MenuItem {
+                delegate: ThemedMenuItem {
                     required property var modelData
                     text: modelData
                     onTriggered: {
@@ -443,11 +464,11 @@ ApplicationWindow {
                 onObjectAdded: function(i, o) { libMenu.insertItem(i, o) }
                 onObjectRemoved: function(i, o) { libMenu.removeItem(o) }
             }
-            MenuItem { text: "(нет сохранённых профилей)"; enabled: false; visible: chartManager.profileNames().length === 0 }
+            ThemedMenuItem { text: "(нет сохранённых профилей)"; enabled: false; visible: chartManager.profileNames().length === 0 }
         }
     }
     MenuSeparator { }
-    MenuItem {
+    ThemedMenuItem {
         id: rulerItem
         checkable: true
         checked: root.rulerMode
@@ -459,21 +480,21 @@ ApplicationWindow {
                 : "Обычные Метки")
         }
     }
-    MenuItem {
+    ThemedMenuItem {
         text: "Убрать все линейки"
         enabled: root.rulerTimes.length > 0
         onTriggered: root.rulerClearAll()
     }
     MenuSeparator { }
-    MenuItem {
+    ThemedMenuItem {
         text: "Обновить названия из Sensors.csv"
         onTriggered: {
             if (sensorCatalog.reloadCsv()) root.applyCsvNames(true)
                 else root.toast("Sensors.csv не найден рядом с программой")
         }
     }
-    MenuItem { text: "Переподключиться"; onTriggered: { networkManager.reconnect(); root.toast("Переподключение к " + networkManager.serverIP + " …") } }
-    MenuItem {
+    ThemedMenuItem { text: "Переподключиться"; onTriggered: { networkManager.reconnect(); root.toast("Переподключение к " + networkManager.serverIP + " …") } }
+    ThemedMenuItem {
         id: autoItem
         checkable: true
         checked: networkManager.autoConnect
@@ -481,8 +502,8 @@ ApplicationWindow {
         onTriggered: networkManager.autoConnect = checked
     }
     MenuSeparator { }
-    MenuItem { text: "О программе…"; onTriggered: aboutDialog.open() }
-    MenuItem { text: "Выход"; onTriggered: Qt.quit() }
+    ThemedMenuItem { text: "О программе…"; onTriggered: aboutDialog.open() }
+    ThemedMenuItem { text: "Выход"; onTriggered: Qt.quit() }
         }
 
     header: Rectangle {
@@ -799,8 +820,8 @@ ApplicationWindow {
                                     palette.text: root.ink
                                     palette.highlight: Qt.lighter(root.panel, 1.25)
                                     background: Rectangle { color: root.paper; border.color: themeIni.colBorder; radius: 6 }
-                                    MenuItem { text: "Изменить…"; onTriggered: traceDialog.openEdit(hdrRect.index, modelData) }
-                                    MenuItem { text: "Убрать"; onTriggered: chartManager.removeTrace(hdrRect.index, modelData.id) }
+                                    ThemedMenuItem { text: "Изменить…"; onTriggered: traceDialog.openEdit(hdrRect.index, modelData) }
+                                    ThemedMenuItem { text: "Убрать"; onTriggered: chartManager.removeTrace(hdrRect.index, modelData.id) }
                                 }
                             }
                         }

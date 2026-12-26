@@ -5,6 +5,15 @@ import GeoSight 1.0
 
 Dialog {
     id: dlg
+    palette.window: dlg.win.panel
+    palette.base: dlg.win.paper
+    palette.button: dlg.win.paper
+    palette.text: dlg.win.ink
+    palette.windowText: dlg.win.ink
+    palette.buttonText: dlg.win.ink
+    palette.highlight: dlg.win.accent
+    palette.highlightedText: "#FFFFFF"
+    palette.mid: dlg.win.muted
     title: editMode ? "Параметр колонки" : "Новый параметр"
     modal: true
     width: 630
@@ -166,9 +175,9 @@ Dialog {
 
     header: Rectangle {
         implicitHeight: 48
-        color: dlg.win.ink
+        color: dlg.win.chrome
         radius: 8
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: dlg.win.ink }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: dlg.win.chrome }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 16; anchors.rightMargin: 16
@@ -177,7 +186,7 @@ Dialog {
             Text { text: "колонка " + (dlg.colIndex + 1); color: "#9FB6CC"; font.pixelSize: 12 }
         }
     }
-    background: Rectangle { color: "#FFFFFF"; border.color: dlg.win.line; radius: 8 }
+    background: Rectangle { color: dlg.win.paper; border.color: dlg.win.line; radius: 8 }
 
     contentItem: Flickable {
         clip: true
@@ -185,7 +194,7 @@ Dialog {
         flickableDirection: Flickable.VerticalFlick
         ScrollBar.vertical: ScrollBar {
             policy: ScrollBar.AsNeeded
-            background: Rectangle { color: "#EDF0F2"; radius: 4 }
+            background: Rectangle { color: Qt.darker(dlg.win.paper, 1.25); radius: 4 }
             contentItem: Rectangle { implicitWidth: 8; radius: 4; color: dlg.win.inkSoft }
         }
         ColumnLayout {
@@ -204,10 +213,10 @@ Dialog {
                     font.pixelSize: 13
                     color: dlg.win.ink
                     onTextChanged: dlg.filterList()
-                    background: Rectangle { radius: 6; color: searchField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+                    background: Rectangle { radius: 6; color: searchField.activeFocus ? Qt.lighter(dlg.win.accent, 1.85) : dlg.win.paper
                                             border.color: searchField.activeFocus ? dlg.win.accent : dlg.win.line }
                 }
-                Label { text: dlg.shownList.length + " / " + dlg.fullList.length; color: "#8894A0"; font.pixelSize: 11 }
+                Label { text: dlg.shownList.length + " / " + dlg.fullList.length; color: dlg.win.muted; font.pixelSize: 11 }
                 Button { text: "Перечитать CSV"; font.pixelSize: 11
                     onClicked: { if (sensorCatalog.reloadCsv()) { dlg.refreshList(); dlg.win.toast("Sensors.csv перечитан") }
                                  else dlg.win.toast("Sensors.csv не найден") } }
@@ -217,13 +226,13 @@ Dialog {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 150
                 radius: 6
-                color: "#FBFCFD"
+                color: dlg.win.paper
                 border.color: dlg.win.line
                 Text {
                     anchors.centerIn: parent; width: parent.width - 50
                     visible: dlg.fullList.length === 0
                     horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-                    color: "#8894A0"; font.pixelSize: 12
+                    color: dlg.win.muted; font.pixelSize: 12
                     text: "Sensors.csv не загружен. Положите файл рядом с программой и нажмите «Перечитать CSV», либо задайте код вручную."
                 }
                 ListView {
@@ -234,19 +243,19 @@ Dialog {
                     delegate: Rectangle {
                         required property var modelData
                         width: sensorView.width; height: 30; radius: 5
-                        color: ma.hovered ? "#FDF3DC" : (dlg.sensorId === modelData.id ? "#E8F0F7" : "transparent")
+                        color: ma.hovered ? Qt.lighter(dlg.win.paper, 1.15) : (dlg.sensorId === modelData.id ? dlg.win.panel : "transparent")
                         border.color: dlg.sensorId === modelData.id ? dlg.win.accent : "transparent"
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 8; spacing: 8
                             Rectangle {
                                 Layout.preferredWidth: 46; Layout.preferredHeight: 20; radius: 4
-                                color: dlg.sensorId === modelData.id ? dlg.win.ink : "#E4EAEF"
+                                color: dlg.sensorId === modelData.id ? dlg.win.accent : Qt.lighter(dlg.win.paper, 1.2)
                                 Text { anchors.centerIn: parent; text: modelData.id; font.pixelSize: 11; font.bold: true
                                        font.family: "Monospace"; color: dlg.sensorId === modelData.id ? "#FFFFFF" : dlg.win.ink }
                             }
                             Text { Layout.fillWidth: true; text: modelData.name; color: dlg.win.ink; font.pixelSize: 12
                                    font.bold: dlg.sensorId === modelData.id; elide: Text.ElideRight }
-                            Text { text: modelData.unit || ""; color: "#8894A0"; font.pixelSize: 11 }
+                            Text { text: modelData.unit || ""; color: dlg.win.muted; font.pixelSize: 11 }
                             Text { text: (dlg.tick, Number(dataStore.value(modelData.id)).toFixed(2)); color: dlg.win.inkSoft
                                    font.pixelSize: 11; font.family: "Monospace" }
                         }
@@ -254,7 +263,7 @@ Dialog {
                     }
                     ScrollBar.vertical: ScrollBar {
                         policy: ScrollBar.AsNeeded
-                        background: Rectangle { color: "#EDF0F2"; radius: 4 }
+                        background: Rectangle { color: Qt.darker(dlg.win.paper, 1.25); radius: 4 }
                         contentItem: Rectangle { implicitWidth: 8; radius: 4; color: dlg.win.inkSoft }
                     }
                 }
@@ -271,7 +280,7 @@ Dialog {
                     Layout.fillWidth: true
                     font.pixelSize: 13; color: dlg.win.ink
                     onTextChanged: dlg.titleStr = text
-                    background: Rectangle { radius: 6; color: titleField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+                    background: Rectangle { radius: 6; color: titleField.activeFocus ? Qt.lighter(dlg.win.accent, 1.85) : dlg.win.paper
                                             border.color: titleField.activeFocus ? dlg.win.accent : dlg.win.line }
                 }
                 Button { text: "Из каталога"; font.pixelSize: 11; onClicked: dlg.setSensor(dlg.sensorId) }
@@ -291,7 +300,7 @@ Dialog {
                             required property var modelData
                             width: 26; height: 26; radius: 6
                             color: modelData
-                            border.color: dlg.colorStr === modelData ? dlg.win.ink : "#D5DDE3"
+                            border.color: dlg.colorStr === modelData ? dlg.win.ink : dlg.win.line
                             border.width: dlg.colorStr === modelData ? 2 : 1
                             Text { anchors.centerIn: parent; visible: dlg.colorStr === modelData; text: "✓"
                                    font.pixelSize: 13; font.bold: true; color: dlg.lum(modelData) > 0.55 ? "#12314E" : "#FFFFFF" }
@@ -326,12 +335,12 @@ Dialog {
                             minField.text = dlg.fmtScale(dlg.minV); maxField.text = dlg.fmtScale(dlg.maxV)
                         }
                     }
-                    background: Rectangle { radius: 6; color: "#FFFFFF"; border.color: scaleCombo.hovered ? dlg.win.accent : dlg.win.line }
+                    background: Rectangle { radius: 6; color: dlg.win.paper; border.color: scaleCombo.hovered ? dlg.win.accent : dlg.win.line }
                 }
                 Label {
                     visible: dlg.colLog
                     text: "лог: единый мин/макс для всех датчиков колонки"
-                    color: "#8894A0"; font.pixelSize: 11
+                    color: dlg.win.muted; font.pixelSize: 11
                 }
                 Item { Layout.fillWidth: true }
             }
@@ -346,7 +355,7 @@ Dialog {
                     font.pixelSize: 13; font.family: "Monospace"; color: dlg.win.ink
                     validator: DoubleValidator { notation: DoubleValidator.StandardNotation }
                     onEditingFinished: dlg.rangeEdited()
-                    background: Rectangle { radius: 6; color: minField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+                    background: Rectangle { radius: 6; color: minField.activeFocus ? Qt.lighter(dlg.win.accent, 1.85) : dlg.win.paper
                                             border.color: minField.activeFocus ? dlg.win.accent : dlg.win.line }
                 }
                 Label { text: "Макс:"; color: dlg.win.ink; font.pixelSize: 13; font.bold: true }
@@ -356,10 +365,10 @@ Dialog {
                     font.pixelSize: 13; font.family: "Monospace"; color: dlg.win.ink
                     validator: DoubleValidator { notation: DoubleValidator.StandardNotation }
                     onEditingFinished: dlg.rangeEdited()
-                    background: Rectangle { radius: 6; color: maxField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+                    background: Rectangle { radius: 6; color: maxField.activeFocus ? Qt.lighter(dlg.win.accent, 1.85) : dlg.win.paper
                                             border.color: maxField.activeFocus ? dlg.win.accent : dlg.win.line }
                 }
-                Label { text: dlg.unitStr; color: "#8894A0"; font.pixelSize: 12 }
+                Label { text: dlg.unitStr; color: dlg.win.muted; font.pixelSize: 12 }
                 Button { text: "По данным"; font.pixelSize: 11
                     onClicked: {
                         if (dlg.colLog) {
@@ -387,7 +396,7 @@ Dialog {
                         font.pixelSize: 12
                         highlighted: colCombo.highlightedIndex === index
                     }
-                    background: Rectangle { radius: 6; color: "#FFFFFF"; border.color: colCombo.hovered ? dlg.win.accent : dlg.win.line }
+                    background: Rectangle { radius: 6; color: dlg.win.paper; border.color: colCombo.hovered ? dlg.win.accent : dlg.win.line }
                 }
             }
 
@@ -427,7 +436,7 @@ Dialog {
         font.pixelSize: 12; font.family: "Monospace"; color: dlg.win.ink
         validator: DoubleValidator { decimals: 2; notation: DoubleValidator.StandardNotation; locale: "C" }
         onEditingFinished: { dlg.alarmMinV = Math.round((parseFloat(text.replace(",", ".")) || 0) * 100) / 100; text = dlg.alarmMinV.toFixed(2) }
-        background: Rectangle { radius: 6; color: alarmMinField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+        background: Rectangle { radius: 6; color: alarmMinField.activeFocus ? Qt.lighter(dlg.win.accent, 1.85) : dlg.win.paper
                                 border.color: alarmMinField.activeFocus ? dlg.win.accent : dlg.win.line }
     }
     Button { text: "−"; Layout.preferredWidth: 28; onClicked: { dlg.alarmMinV = Math.round((dlg.alarmMinV - 0.01) * 100) / 100; alarmMinField.text = dlg.alarmMinV.toFixed(2) } }
@@ -439,12 +448,12 @@ Dialog {
         font.pixelSize: 12; font.family: "Monospace"; color: dlg.win.ink
         validator: DoubleValidator { decimals: 2; notation: DoubleValidator.StandardNotation; locale: "C" }
         onEditingFinished: { dlg.alarmMaxV = Math.round((parseFloat(text.replace(",", ".")) || 100) * 100) / 100; text = dlg.alarmMaxV.toFixed(2) }
-        background: Rectangle { radius: 6; color: alarmMaxField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+        background: Rectangle { radius: 6; color: alarmMaxField.activeFocus ? Qt.lighter(dlg.win.accent, 1.85) : dlg.win.paper
                                 border.color: alarmMaxField.activeFocus ? dlg.win.accent : dlg.win.line }
     }
     Button { text: "−"; Layout.preferredWidth: 28; onClicked: { dlg.alarmMaxV = Math.round((dlg.alarmMaxV - 0.01) * 100) / 100; alarmMaxField.text = dlg.alarmMaxV.toFixed(2) } }
     Button { text: "+"; Layout.preferredWidth: 28; onClicked: { dlg.alarmMaxV = Math.round((dlg.alarmMaxV + 0.01) * 100) / 100; alarmMaxField.text = dlg.alarmMaxV.toFixed(2) } }
-    Label { text: dlg.unitStr; color: "#8894A0"; font.pixelSize: 12 }
+    Label { text: dlg.unitStr; color: dlg.win.muted; font.pixelSize: 12 }
     Item { Layout.fillWidth: true }
 }
 
@@ -452,13 +461,16 @@ Dialog {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 120
                 radius: 6
-                color: "#FFFFFF"
+                color: dlg.win.paper
                 border.color: dlg.win.line
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 6; spacing: 4
                     Label { text: "Предпросмотр · окно " + (chartManager.timeWindow / 60).toFixed(0) + " мин"
-                            color: "#8894A0"; font.pixelSize: 10 }
+                            color: dlg.win.muted; font.pixelSize: 10 }
                     GeoChart {
+                    bgColor: dlg.win.paper
+                    gridColor: dlg.win.line
+                    fontFamily: dlg.win.font.family
                         Layout.fillWidth: true; Layout.fillHeight: true
                         store: dataStore
                         windowSeconds: chartManager.timeWindow
@@ -498,7 +510,7 @@ Dialog {
             text: dlg.editMode ? "Сохранить" : "Добавить"
             DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             font.pixelSize: 13; font.bold: true
-            contentItem: Text { text: parent.text; color: "#FFFFFF"; font: parent.font
+            contentItem: Text { text: parent.text; color: dlg.win.paper; font: parent.font
                                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             background: Rectangle { radius: 6; implicitHeight: 34; implicitWidth: 130
                                     color: parent.down ? dlg.win.ink : dlg.win.inkSoft }

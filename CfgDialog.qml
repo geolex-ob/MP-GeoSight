@@ -5,6 +5,15 @@ import Qt.labs.folderlistmodel 2.15
 
 Dialog {
     id: dlg
+    palette.window: dlg.win.panel
+    palette.base: dlg.win.paper
+    palette.button: dlg.win.paper
+    palette.text: dlg.win.ink
+    palette.windowText: dlg.win.ink
+    palette.buttonText: dlg.win.ink
+    palette.highlight: dlg.win.accent
+    palette.highlightedText: "#FFFFFF"
+    palette.mid: dlg.win.muted
     property string mode: "open"
     property url curFolder: ""
     property string selectedFile: ""     // локальный путь выбранного файла (строка)
@@ -49,18 +58,18 @@ Dialog {
 
     header: Rectangle {
         implicitHeight: 46
-        color: dlg.win.ink
+        color: dlg.win.chrome
         radius: 8
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: dlg.win.ink }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: dlg.win.chrome }
         Text {
             anchors.centerIn: parent
             text: dlg.title
-            color: "#FFFFFF"
+            color: dlg.win.paper
             font.pixelSize: 15
             font.bold: true
         }
     }
-    background: Rectangle { color: "#FFFFFF"; border.color: dlg.win.line; radius: 8 }
+    background: Rectangle { color: dlg.win.paper; border.color: dlg.win.line; radius: 8 }
 
     contentItem: ColumnLayout {
         spacing: 8
@@ -80,7 +89,7 @@ Dialog {
                 font.family: "Monospace"
                 elide: Text.ElideMiddle
             }
-            Label { text: fm.count + " файлов"; color: "#8894A0"; font.pixelSize: 11 }
+            Label { text: fm.count + " файлов"; color: dlg.win.muted; font.pixelSize: 11 }
         }
 
         RowLayout {
@@ -103,7 +112,7 @@ Dialog {
             Label {
                 visible: dlg.mode === "open" && !dlg.showAll
                 text: "Показаны *.cfg и *.json"
-                color: "#8894A0"; font.pixelSize: 11
+                color: dlg.win.muted; font.pixelSize: 11
             }
         }
 
@@ -111,7 +120,7 @@ Dialog {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: 6
-            color: "#FBFCFD"
+            color: dlg.win.paper
             border.color: dlg.win.line
 
             Text {
@@ -120,7 +129,7 @@ Dialog {
                 visible: fm.count === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                color: "#8894A0"
+                color: dlg.win.muted
                 font.pixelSize: 12
                 text: dlg.mode === "open"
                       ? "В этой папке нет профилей.\nСохраните профиль («Сохранить как .cfg…»), включите «Все файлы» или выберите другую папку."
@@ -153,7 +162,7 @@ Dialog {
                     readonly property bool isSel: dlg.selIndex === index && !model.fileIsDir
                     color: ma.pressed ? "#F6E3B8"
                          : ma.hovered ? "#FDF3DC"
-                         : isSel ? "#E8F0F7" : "transparent"
+                         : isSel ? dlg.win.panel : "transparent"
                     border.color: isSel ? dlg.win.accent : "transparent"
                     border.width: 1
                     RowLayout {
@@ -173,7 +182,7 @@ Dialog {
                         Text {
                             visible: !model.fileIsDir
                             text: (model.fileSize / 1024).toFixed(1) + " КБ"
-                            color: "#8894A0"; font.pixelSize: 10
+                            color: dlg.win.muted; font.pixelSize: 10
                         }
                     }
                     MouseArea {
@@ -200,7 +209,7 @@ Dialog {
                 }
                 ScrollBar.vertical: ScrollBar {
                     policy: ScrollBar.AsNeeded
-                    background: Rectangle { color: "#EDF0F2"; radius: 4 }
+                    background: Rectangle { color: Qt.darker(dlg.win.paper, 1.25); radius: 4 }
                     contentItem: Rectangle {
                         implicitWidth: 8
                         radius: 4
@@ -222,11 +231,11 @@ Dialog {
                 color: dlg.win.ink
                 background: Rectangle {
                     radius: 6
-                    color: nameField.activeFocus ? "#FDF8EC" : "#FFFFFF"
+                    color: nameField.activeFocus ? Qt.lighter(dlg.win.accent, 1.85) : dlg.win.paper
                     border.color: nameField.activeFocus ? dlg.win.accent : dlg.win.line
                 }
             }
-            Label { text: ".cfg добавится автоматически"; color: "#8894A0"; font.pixelSize: 11 }
+            Label { text: ".cfg добавится автоматически"; color: dlg.win.muted; font.pixelSize: 11 }
         }
 
         RowLayout {

@@ -4,6 +4,16 @@ import QtQuick.Layouts 1.15
 
 Popup {
     id: dlg
+    readonly property var win: ApplicationWindow.window
+    palette.window: dlg.win.panel
+    palette.base: dlg.win.paper
+    palette.button: dlg.win.paper
+    palette.text: dlg.win.ink
+    palette.windowText: dlg.win.ink
+    palette.buttonText: dlg.win.ink
+    palette.highlight: dlg.win.accent
+    palette.highlightedText: "#FFFFFF"
+    palette.mid: dlg.win.muted
     width: 430; height: 470
     modal: true; focus: true
     anchors.centerIn: Overlay.overlay
