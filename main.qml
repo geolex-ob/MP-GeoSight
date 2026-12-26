@@ -2,7 +2,7 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
 import QtQml.Models 2.15
-import Qt.labs.settings 1.0
+import Qt.labs.settings 1.1
 import GeoSight 1.0
 
 ApplicationWindow {
@@ -69,14 +69,13 @@ ApplicationWindow {
     minimumHeight: 720
     color: root.panel
     title: "MP GeoSight"
-    font.family: themeIni.uiFont === "" ? Application.font.family : themeIni.uiFont
+    font.family: themeIni.uiFont
     palette.window: root.panel
     palette.base: root.paper
     palette.text: root.ink
     palette.windowText: root.ink
     palette.button: root.paper
     palette.buttonText: root.ink
-    palette.placeholderText: root.muted
     palette.highlight: root.accent
     palette.highlightedText: "#FFFFFF"
 
@@ -441,8 +440,8 @@ ApplicationWindow {
                         } else root.toast("Ошибка: " + chartManager.lastError())
                     }
                 }
-                onObjectAdded: libMenu.insertItem(index, object)
-                onObjectRemoved: libMenu.removeItem(object)
+                onObjectAdded: function(i, o) { libMenu.insertItem(i, o) }
+                onObjectRemoved: function(i, o) { libMenu.removeItem(o) }
             }
             MenuItem { text: "(нет сохранённых профилей)"; enabled: false; visible: chartManager.profileNames().length === 0 }
         }
@@ -500,7 +499,7 @@ ApplicationWindow {
                 text: "Меню"
                 font.pixelSize: 12
                 Layout.preferredHeight: 30
-                onClicked: mainMenu.popup(btnMenu, 0, btnMenu.height)
+                onClicked: mainMenu.popup(btnMenu, Qt.point(0, btnMenu.height))
             }
             Rectangle {
                 Layout.preferredHeight: 30
@@ -1465,7 +1464,7 @@ ApplicationWindow {
                     onEditingFinished: themeIni.uiFont = text.trim() }
             }
             Label { text: "Пример: Абвг 0123 ABC"; font.pixelSize: 14
-                font.family: themeIni.uiFont === "" ? Application.font.family : themeIni.uiFont }
+                font.family: themeIni.uiFont }
         }
         footer: DialogButtonBox {
             Button { text: "Сбросить"; DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
