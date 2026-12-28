@@ -394,6 +394,37 @@ ApplicationWindow {
         Rectangle { width: 46; height: 24; radius: 3; border.color: "#777"; color: value }
         Button { text: "Выбрать…"; onClicked: colorPickerDialog.openColor(value.toString(), setter) }
     }
+    component HelpP: Text {
+        width: parent.width
+        wrapMode: Text.Wrap
+        color: root.ink
+        font.pixelSize: 13
+        lineHeight: 1.25
+        textFormat: Text.StyledText
+    }
+    component HelpH: Text {
+        width: parent.width
+        wrapMode: Text.Wrap
+        color: root.accent
+        font.pixelSize: 15
+        font.bold: true
+    }
+    component HelpSub: Text {
+        width: parent.width
+        wrapMode: Text.Wrap
+        color: root.ink
+        font.pixelSize: 13
+        font.bold: true
+    }
+    component HelpNote: Text {
+        width: parent.width
+        wrapMode: Text.Wrap
+        color: root.muted
+        font.pixelSize: 12
+        font.italic: true
+        lineHeight: 1.2
+    }
+
     component ThemedMenuItem: MenuItem {
         id: mi
         contentItem: Text {
@@ -501,6 +532,8 @@ ApplicationWindow {
         text: (checked ? "✓  " : "     ") + "Автоподключение при запуске"
         onTriggered: networkManager.autoConnect = checked
     }
+    MenuSeparator { }
+    ThemedMenuItem { text: "Помощь…"; onTriggered: helpDialog.open() }
     MenuSeparator { }
     ThemedMenuItem { text: "О программе…"; onTriggered: aboutDialog.open() }
     ThemedMenuItem { text: "Выход"; onTriggered: Qt.quit() }
@@ -1625,6 +1658,66 @@ ApplicationWindow {
     }
 
     SettingsDialog { id: settingsDialog }
+    Dialog {
+        id: helpDialog
+        title: "Помощь"
+        modal: true
+        width: Math.min(root.width - 120, 820)
+        height: Math.min(root.height - 120, 760)
+        anchors.centerIn: Overlay.overlay
+        closePolicy: Popup.CloseOnEscape
+        header: Rectangle {
+            implicitHeight: 46; color: root.chrome; radius: 8
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 8; color: root.chrome }
+            Text { anchors.centerIn: parent; text: "Краткая помощь по программе MP-GeoSight"
+                   color: "#FFFFFF"; font.pixelSize: 14; font.bold: true }
+        }
+        background: Rectangle { color: root.paper; border.color: root.line; radius: 8 }
+        contentItem: Flickable {
+            id: helpFlick
+            clip: true
+            contentWidth: width
+            contentHeight: helpCol.implicitHeight + 28
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {
+                id: helpSb
+                policy: ScrollBar.AlwaysOn
+                width: 10
+                contentItem: Rectangle {
+                    implicitWidth: 8; radius: 4
+                    color: helpSb.pressed ? root.accent : (helpSb.hovered ? root.inkSoft : root.muted)
+                }
+                background: Rectangle { radius: 4; color: root.panel }
+            }
+            Column {
+                id: helpCol
+                x: 18; y: 14
+                width: helpFlick.width - 46
+                spacing: 10
+                HelpP { text: "Программа создавалась как альтернатива GeoSight от «ГЕРС» - так как компании давно не существует. А идейные продолжатели перешли на более новый софт с ключами. Я попытался создать более удобную программу, на мой взгляд для работы со станцией ГТИ Разрез-2.  Программа проверялась на ПК под Linux Kubuntu 64-bit, Windows 7\\10\\11 64-bit." }
+                HelpH { text: "В «Меню»" }
+                HelpSub { text: "«Настройки подключения»" }
+                HelpP { text: "Виды меток на графиках «метка» или «линейка» - для просмотра данных в выбранных местах. Двойным кликом левой клавиши мышки создаем, если зажмем левую кнопку то можно перемещать по графику. Правой кнопкой закрываем." }
+                HelpP { text: "IP - адрес удаленного ПК — вводим IP адресс ПК с GeoScape 1.6.17 (с другими не проверял)" }
+                HelpP { text: "Датчики и шкалы в них по номерам датчиков из Sensors.DB" }
+                HelpP { text: "<b>«Сохранить настройки отображения»</b> - сохраняется текущий набор колонок с параметрами" }
+                HelpP { text: "<b>Обновить названия из «Sensors.csv»</b> - обновляет названия из файла Sensors.csv -это текстовый файл пример идет в комплекте шриф для совместимости между ОС в формате UTF-8" }
+                HelpP { text: "Начиная с версии 0.2.5 появился встроенный редактор и возможность импорта из Sensors.DB" }
+                HelpP { text: "<b>«Линейка или метка»</b> - с помощью этой функции вы выбираете как отображать данные на графиках. Если в виде меток то как обычно и в других программах, единственное отличие это что они закрываются «правой» кнопкой а открываются «левой» кнопкой мишки. Линейка показывает все данные по всем выведенным в колонках датчикам. Можно при зажатой правой кнопке перемещать «метки» и «линейки» по графикам." }
+                HelpP { text: "<b>«Обновить названия из Sensors.csv»</b> - если вручную скопировали или отредактировали файл." }
+                HelpP { text: "<b>«Расчет среднего значения»</b> - для этого зажмите кнопку shift и левую кнопку мышки и выделяете в колонке, в соседней колонке появится окно с расчетными данными. Также там будут отображаться максимальные значения для данного диапазона." }
+                HelpP { text: "<b>«Оформление»</b> - настройка цветовых тем приложения." }
+                HelpP { text: "<b>«Профили»</b> - позволяет сохранять и загружать ранее созданные ваши или чужие настройки колонок" }
+                HelpP { text: "<b>Расчетные «Среднее» «Минимальное», «Максимальное»</b> - позволяет прямо в программе рассчитывать среднее, максимальное и минимальное значение при помощи кнопки shift и левой кнопки мыши в колонке с данными." }
+                HelpP { text: "<b>«Линейки или метки»</b> - Выбор типа меток, в виде отдельных меток на графиках, или в виде «линий», тоже перемещаемых, позволяющих смотреть данный в один момент времени для всех отображаемых параметров." }
+                HelpP { text: "<b>«Автоподключение при запуске»</b> - для автоматического подключения при запуске программы." }
+                HelpP { text: "<b>«Live», «Архив»</b> - статусы возле IP адреса сервера позволяет сразу наблюдать архивные или текущие у вас данные на экране." }
+            }
+        }
+        footer: DialogButtonBox {
+            Button { text: "Закрыть"; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
+        }
+    }
     AboutDialog { id: aboutDialog }
     TraceDialog { id: traceDialog }
 
