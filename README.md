@@ -6,6 +6,8 @@
 
 Программа для просмотра удаленного мониторинга ГТИ станций Разрез-2. Требует библиотеки QT5 (5.15.2) и поддержки OpenGL 2.0 видеокартой. 
 
+Зеркало - https://mirrors.tuna.tsinghua.edu.cn/qt/archive/qt/5.15/5.15.2/
+
 Проверялась в паре только с GeoScape 1.6.17. Устанавливалась как на сетевых клиентах так и на регистраторе. (Windows 64-bit 7/8.1/10. Linux Kubuntu 26.04)
                                                                                                       
 <img width="1759" height="994" alt="1111" src="https://github.com/user-attachments/assets/322d0404-34bf-434d-8dda-b09ea0d61215" />
